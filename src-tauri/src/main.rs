@@ -55,6 +55,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use wgpu;
 
 
+mod proxy;
 mod plans;
 mod limits;
 mod vocal_remover;
@@ -1490,7 +1491,9 @@ async fn generate_thumbnail(
 
     // Paths based on project structure
     let video_path = PathBuf::from(&project_path).join("videos").join(&file_name);
-    let output_name = format!("{}-{}.png", file_name, time_seconds);
+    // "-480": largura da miniatura. Antes era o frame inteiro (1080p), que ocupava
+    // ~8 MB de RAM cada só para aparecer com 64px na timeline.
+    let output_name = format!("{}-{}-480.png", file_name, time_seconds);
     let output_path = PathBuf::from(&project_path)
         .join("thumbnails")
         .join(&output_name);
@@ -1510,6 +1513,8 @@ async fn generate_thumbnail(
             &video_path.to_string_lossy(), // Input source
             "-frames:v",
             "1", // Grab exactly 1 frame
+            "-vf",
+            "scale='min(480,iw)':-2",
             "-update",
             "1",  // ESSENTIAL: Specifies a single image output rather than a sequence
             "-y", // Overwrite if exists (prevents hanging on prompts)
@@ -1546,6 +1551,9 @@ async fn get_video_frame(path: String, time_ms: f64) -> Result<String, String> {
             "image2",
             "-vcodec",
             "mjpeg",
+            // Sem isto o ffmpeg comprime forte, e a perda ia parar no vídeo exportado.
+            "-q:v",
+            "2",
             "pipe:1",
         ])
         .output()
@@ -1621,7 +1629,7 @@ async fn assemble_exported_audio(
                     "-vn",
                     "-acodec", "libmp3lame",
                     "-q:a", "2",        // VBR ~190 kbps
-                    "-ar", "44100",
+                    // sem -ar: mantém a taxa do WAV, que já é a do projeto
                     "-ac", "2",
                     target.to_str().unwrap(),
                 ])
@@ -1941,8 +1949,20 @@ async fn extract_audio(project_path: String, file_name: String) -> Result<String
     }
 }
 
+#[derive(Serialize)]
+struct WaveformData {
+    peaks: Vec<f32>,
+    peaks_per_second: f64,
+}
+
+/// Picos do arquivo inteiro. O frontend recorta o trecho de cada clip, então
+/// vários clips do mesmo arquivo dividem um único resultado.
 #[tauri::command]
-async fn get_waveform_data(path: String, samples: usize) -> Result<Vec<f32>, String> {
+async fn get_waveform_data(path: String) -> Result<WaveformData, String> {
+    const SAMPLE_RATE: usize = 8000;
+    const PEAKS_PER_SECOND: usize = 50;
+    const MAX_PEAKS: usize = 20_000;
+
     // Use ffmpeg to read audio and output raw data (f32)
     let output = Command::new("ffmpeg")
         .args([
@@ -1962,20 +1982,20 @@ async fn get_waveform_data(path: String, samples: usize) -> Result<Vec<f32>, Str
         .collect();
 
     if f32_data.is_empty() {
-        return Ok(vec![]);
+        return Ok(WaveformData { peaks: vec![], peaks_per_second: PEAKS_PER_SECOND as f64 });
     }
 
-    // Downsample the array to the desired number of 'samples' (e.g., 100 peaks per clip)
-    let chunk_size = f32_data.len() / samples;
+    // Arquivos muito longos usam menos picos por segundo para respeitar MAX_PEAKS
+    let chunk_size = (SAMPLE_RATE / PEAKS_PER_SECOND).max(f32_data.len().div_ceil(MAX_PEAKS));
     let mut peaks = Vec::new();
 
-    for chunk in f32_data.chunks(chunk_size.max(1)) {
+    for chunk in f32_data.chunks(chunk_size) {
         // Calculate the absolute peak value for the current chunk
         let max = chunk.iter().fold(0.0f32, |a, &b| a.max(b.abs()));
         peaks.push(max);
     }
 
-    Ok(peaks)
+    Ok(WaveformData { peaks, peaks_per_second: SAMPLE_RATE as f64 / chunk_size as f64 })
 }
 
 #[tauri::command]
@@ -2178,25 +2198,193 @@ fn get_audio_data(path: String) -> Result<String, String> {
     Ok(format!("data:{};base64,{}", mime, base64_data))
 }
 
+/// Resposta que lê o arquivo aos poucos, sempre com Content-Length (sem chunked),
+/// que o player do WebView precisa para conseguir dar seek.
+fn media_response(status: u16, file: File, length: u64) -> Response<std::io::Take<File>> {
+    Response::new(
+        tiny_http::StatusCode(status),
+        Vec::new(),
+        file.take(length),
+        Some(length as usize),
+        None,
+    )
+    .with_chunked_threshold(usize::MAX)
+}
+
+/// Atende uma requisição do servidor local de mídia (127.0.0.1:1234).
+fn handle_media_request(request: tiny_http::Request) {
+    // Somente estas origens (o próprio app Tauri) podem receber resposta deste
+    // servidor local. Isso substitui o antigo "Access-Control-Allow-Origin: *",
+    // que permitia que QUALQUER site aberto no navegador do usuário lesse
+    // arquivos locais via fetch() enquanto o WannaCut estivesse aberto.
+    const ALLOWED_ORIGINS: [&str; 4] = [
+        "tauri://localhost",       // produção (macOS/Linux)
+        "http://tauri.localhost",  // produção (Windows/WebView2)
+        "https://tauri.localhost",
+        "http://localhost:1420",   // dev server (ajuste se sua porta do Vite for outra)
+    ];
+
+    // Só arquivos de mídia usados pelo editor podem ser servidos. Mesmo que um
+    // caminho arbitrário seja pedido, arquivos fora dessa lista (ex: chaves SSH,
+    // .env, arquivos de configuração) nunca são retornados.
+    const ALLOWED_EXTENSIONS: [&str; 10] =
+        ["mp3", "wav", "m4a", "ogg", "flac", "mp4", "mov", "webm", "avi", "mkv"];
+
+    // --- 1) Validação de origem no servidor ---
+    // Requisições sem header Origin (ex: <video src> carregado pelo próprio
+    // WebView) são aceitas; requisições com Origin precisam bater com a
+    // allowlist. Isso bloqueia a requisição antes mesmo de tocar no disco,
+    // em vez de depender só do navegador respeitar o header de CORS.
+    let origin_header = request
+        .headers()
+        .iter()
+        .find(|h| h.field.as_str().to_ascii_lowercase() == "origin")
+        .map(|h| h.value.as_str().to_string());
+
+    let origin_allowed = match &origin_header {
+        None => true,
+        Some(origin) => ALLOWED_ORIGINS.contains(&origin.as_str()),
+    };
+
+    if !origin_allowed {
+        let _ = request.respond(Response::from_string("Forbidden").with_status_code(403));
+        return;
+    }
+
+    // --- 2) Resolução e validação do path ---
+    let url = request.url().trim_start_matches('/');
+    let decoded_path = percent_encoding::percent_decode_str(url)
+        .decode_utf8_lossy()
+        .into_owned();
+
+    // canonicalize() resolve "..", symlinks etc. Se o caminho não existir ou
+    // não puder ser resolvido, cai fora sem revelar detalhes do erro.
+    let canonical_path = match Path::new(&decoded_path).canonicalize() {
+        Ok(p) if p.is_file() => p,
+        _ => {
+            let _ =
+                request.respond(Response::from_string("Not Found").with_status_code(404));
+            return;
+        }
+    };
+
+    let extension_lower = canonical_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase());
+
+    let extension_ok = extension_lower
+        .as_deref()
+        .map(|e| ALLOWED_EXTENSIONS.contains(&e))
+        .unwrap_or(false);
+
+    if !extension_ok {
+        let _ = request.respond(Response::from_string("Not Found").with_status_code(404));
+        return;
+    }
+
+    let path = canonical_path;
+
+    // --- 3) Leitura e resposta, com tratamento de erro em vez de unwrap() ---
+    // (requisições malformadas não derrubam mais a thread do servidor)
+    let mut file = match File::open(&path) {
+        Ok(f) => f,
+        Err(_) => {
+            let _ = request
+                .respond(Response::from_string("Internal Server Error").with_status_code(500));
+            return;
+        }
+    };
+
+    let file_size = match file.metadata() {
+        Ok(m) => m.len(),
+        Err(_) => {
+            let _ = request
+                .respond(Response::from_string("Internal Server Error").with_status_code(500));
+            return;
+        }
+    };
+
+    let content_type = match extension_lower.as_deref() {
+        Some("mp3") => "audio/mpeg",
+        Some("wav") => "audio/wav",
+        Some("m4a") => "audio/mp4",
+        Some("ogg") => "audio/ogg",
+        Some("flac") => "audio/flac",
+        Some("mp4") => "video/mp4",
+        Some("mov") => "video/quicktime",
+        Some("webm") => "video/webm",
+        Some("avi") => "video/x-msvideo",
+        Some("mkv") => "video/x-matroska",
+        _ => "application/octet-stream",
+    };
+
+    // Lógica de Range Header
+    let range_header = request
+        .headers()
+        .iter()
+        .find(|h| h.field.as_str().to_ascii_lowercase() == "range")
+        .map(|h| h.value.as_str().to_string());
+
+    let mut response = if let Some(range) = range_header {
+        // Parse range: "bytes=start-end"
+        let range = range.replace("bytes=", "");
+        let parts: Vec<&str> = range.split('-').collect();
+        let start = parts.get(0).and_then(|p| p.parse::<u64>().ok()).unwrap_or(0);
+        let end = parts
+            .get(1)
+            .filter(|p| !p.is_empty())
+            .and_then(|p| p.parse::<u64>().ok())
+            .unwrap_or(file_size.saturating_sub(1))
+            .min(file_size.saturating_sub(1));
+
+        if file_size == 0 || start > end || file.seek(SeekFrom::Start(start)).is_err() {
+            let _ = request.respond(
+                Response::from_string("Range Not Satisfiable").with_status_code(416),
+            );
+            return;
+        }
+
+        // Transmite direto do disco: o WebView pede "bytes=0-" e o trecho
+        // pode ser o arquivo inteiro, então nunca carregamos tudo na RAM.
+        let length = end - start + 1;
+        let mut res = media_response(206, file, length);
+        if let Ok(h) = Header::from_bytes(
+            &b"Content-Range"[..],
+            format!("bytes {}-{}/{}", start, end, file_size).as_bytes(),
+        ) {
+            res.add_header(h);
+        }
+        res
+    } else {
+        media_response(200, file, file_size)
+    };
+
+    // Headers Obrigatórios
+    response.add_header(
+        Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()).unwrap(),
+    );
+
+    // Nunca "*": só ecoa a origem de volta se ela estiver na allowlist.
+    if let Some(origin) = origin_header
+        .as_deref()
+        .filter(|o| ALLOWED_ORIGINS.contains(o))
+    {
+        if let Ok(h) =
+            Header::from_bytes(&b"Access-Control-Allow-Origin"[..], origin.as_bytes())
+        {
+            response.add_header(h);
+        }
+    }
+
+    response
+        .add_header(Header::from_bytes(&b"Accept-Ranges"[..], &b"bytes"[..]).unwrap());
+
+    let _ = request.respond(response);
+}
+
 fn main() {
     thread::spawn(move || {
-        // Somente estas origens (o próprio app Tauri) podem receber resposta deste
-        // servidor local. Isso substitui o antigo "Access-Control-Allow-Origin: *",
-        // que permitia que QUALQUER site aberto no navegador do usuário lesse
-        // arquivos locais via fetch() enquanto o WannaCut estivesse aberto.
-        const ALLOWED_ORIGINS: [&str; 4] = [
-            "tauri://localhost",       // produção (macOS/Linux)
-            "http://tauri.localhost",  // produção (Windows/WebView2)
-            "https://tauri.localhost",
-            "http://localhost:1420",   // dev server (ajuste se sua porta do Vite for outra)
-        ];
-
-        // Só arquivos de mídia usados pelo editor podem ser servidos. Mesmo que um
-        // caminho arbitrário seja pedido, arquivos fora dessa lista (ex: chaves SSH,
-        // .env, arquivos de configuração) nunca são retornados.
-        const ALLOWED_EXTENSIONS: [&str; 10] =
-            ["mp3", "wav", "m4a", "ogg", "flac", "mp4", "mov", "webm", "avi", "mkv"];
-
         let server = match Server::http("127.0.0.1:1234") {
             Ok(s) => s,
             Err(e) => {
@@ -2205,171 +2393,10 @@ fn main() {
             }
         };
 
+        // Uma thread por requisição: o player mantém conexões abertas enquanto
+        // toca, e não pode bloquear os outros vídeos.
         for request in server.incoming_requests() {
-            // --- 1) Validação de origem no servidor ---
-            // Requisições sem header Origin (ex: <video src> carregado pelo próprio
-            // WebView) são aceitas; requisições com Origin precisam bater com a
-            // allowlist. Isso bloqueia a requisição antes mesmo de tocar no disco,
-            // em vez de depender só do navegador respeitar o header de CORS.
-            let origin_header = request
-                .headers()
-                .iter()
-                .find(|h| h.field.as_str().to_ascii_lowercase() == "origin")
-                .map(|h| h.value.as_str().to_string());
-
-            let origin_allowed = match &origin_header {
-                None => true,
-                Some(origin) => ALLOWED_ORIGINS.contains(&origin.as_str()),
-            };
-
-            if !origin_allowed {
-                let _ = request.respond(Response::from_string("Forbidden").with_status_code(403));
-                continue;
-            }
-
-            // --- 2) Resolução e validação do path ---
-            let url = request.url().trim_start_matches('/');
-            let decoded_path = percent_encoding::percent_decode_str(url)
-                .decode_utf8_lossy()
-                .into_owned();
-
-            // canonicalize() resolve "..", symlinks etc. Se o caminho não existir ou
-            // não puder ser resolvido, cai fora sem revelar detalhes do erro.
-            let canonical_path = match Path::new(&decoded_path).canonicalize() {
-                Ok(p) if p.is_file() => p,
-                _ => {
-                    let _ =
-                        request.respond(Response::from_string("Not Found").with_status_code(404));
-                    continue;
-                }
-            };
-
-            let extension_lower = canonical_path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.to_ascii_lowercase());
-
-            let extension_ok = extension_lower
-                .as_deref()
-                .map(|e| ALLOWED_EXTENSIONS.contains(&e))
-                .unwrap_or(false);
-
-            if !extension_ok {
-                let _ = request.respond(Response::from_string("Not Found").with_status_code(404));
-                continue;
-            }
-
-            let path = canonical_path;
-
-            // --- 3) Leitura e resposta, com tratamento de erro em vez de unwrap() ---
-            // (requisições malformadas não derrubam mais a thread do servidor)
-            let mut file = match File::open(&path) {
-                Ok(f) => f,
-                Err(_) => {
-                    let _ = request
-                        .respond(Response::from_string("Internal Server Error").with_status_code(500));
-                    continue;
-                }
-            };
-
-            let file_size = match file.metadata() {
-                Ok(m) => m.len(),
-                Err(_) => {
-                    let _ = request
-                        .respond(Response::from_string("Internal Server Error").with_status_code(500));
-                    continue;
-                }
-            };
-
-            let content_type = match extension_lower.as_deref() {
-                Some("mp3") => "audio/mpeg",
-                Some("wav") => "audio/wav",
-                Some("m4a") => "audio/mp4",
-                Some("ogg") => "audio/ogg",
-                Some("flac") => "audio/flac",
-                Some("mp4") => "video/mp4",
-                Some("mov") => "video/quicktime",
-                Some("webm") => "video/webm",
-                Some("avi") => "video/x-msvideo",
-                Some("mkv") => "video/x-matroska",
-                _ => "application/octet-stream",
-            };
-
-            // Lógica de Range Header
-            let range_header = request
-                .headers()
-                .iter()
-                .find(|h| h.field.as_str().to_ascii_lowercase() == "range")
-                .map(|h| h.value.as_str().to_string());
-
-            let mut response = if let Some(range) = range_header {
-                // Parse range: "bytes=start-end"
-                let range = range.replace("bytes=", "");
-                let parts: Vec<&str> = range.split('-').collect();
-                let start = parts.get(0).and_then(|p| p.parse::<u64>().ok()).unwrap_or(0);
-                let end = parts
-                    .get(1)
-                    .filter(|p| !p.is_empty())
-                    .and_then(|p| p.parse::<u64>().ok())
-                    .unwrap_or(file_size.saturating_sub(1))
-                    .min(file_size.saturating_sub(1));
-
-                if file_size == 0 || start > end || file.seek(SeekFrom::Start(start)).is_err() {
-                    let _ = request.respond(
-                        Response::from_string("Range Not Satisfiable").with_status_code(416),
-                    );
-                    continue;
-                }
-
-                let length = end - start + 1;
-                let mut buffer = vec![0; length as usize];
-                if file.read_exact(&mut buffer).is_err() {
-                    let _ = request.respond(
-                        Response::from_string("Internal Server Error").with_status_code(500),
-                    );
-                    continue;
-                }
-
-                let mut res = Response::from_data(buffer).with_status_code(206);
-                if let Ok(h) = Header::from_bytes(
-                    &b"Content-Range"[..],
-                    format!("bytes {}-{}/{}", start, end, file_size).as_bytes(),
-                ) {
-                    res.add_header(h);
-                }
-                res
-            } else {
-                let mut buffer = Vec::new();
-                if file.read_to_end(&mut buffer).is_err() {
-                    let _ = request.respond(
-                        Response::from_string("Internal Server Error").with_status_code(500),
-                    );
-                    continue;
-                }
-                Response::from_data(buffer).with_status_code(200)
-            };
-
-            // Headers Obrigatórios
-            response.add_header(
-                Header::from_bytes(&b"Content-Type"[..], content_type.as_bytes()).unwrap(),
-            );
-
-            // Nunca "*": só ecoa a origem de volta se ela estiver na allowlist.
-            if let Some(origin) = origin_header
-                .as_deref()
-                .filter(|o| ALLOWED_ORIGINS.contains(o))
-            {
-                if let Ok(h) =
-                    Header::from_bytes(&b"Access-Control-Allow-Origin"[..], origin.as_bytes())
-                {
-                    response.add_header(h);
-                }
-            }
-
-            response
-                .add_header(Header::from_bytes(&b"Accept-Ranges"[..], &b"bytes"[..]).unwrap());
-
-            let _ = request.respond(response);
+            thread::spawn(move || handle_media_request(request));
         }
     });
 
@@ -2486,7 +2513,7 @@ fn main() {
         app_handle: tauri::AppHandle,
         project_path: String,
         target_path: String,
-        fps: u32,
+        fps: f64, // pode ser 23.976
         duration: f64,
         width: u32,
         height: u32,
@@ -2614,7 +2641,7 @@ fn main() {
         duration: f64,
         width: u32,
         height: u32,
-        fps: u32,
+        fps: f64, // pode ser 23.976
         seg_index: u32,
     ) -> Result<String, String> {
         let started_at = std::time::Instant::now();
@@ -2691,7 +2718,7 @@ fn main() {
         app_handle: tauri::AppHandle,
         project_path: String,
         seg_index: u32,
-        fps: u32,
+        fps: f64, // pode ser 23.976
         width: u32,
         height: u32,
     ) -> Result<String, String> {
@@ -2882,6 +2909,9 @@ fn main() {
         .manage(YtDlpPid(std::sync::atomic::AtomicU32::new(0)))
 
         .invoke_handler(tauri::generate_handler![
+            proxy::prepare_preview_proxies,
+            proxy::get_preview_proxy,
+            proxy::get_effect_proxy,
             save_export_frame,
             save_frame_as_asset,
             save_export_audio,

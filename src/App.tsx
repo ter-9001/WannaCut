@@ -17,7 +17,7 @@
 
 import { useTranslation } from 'react-i18next';
 
-import { useState, useRef, useEffect } from 'react';
+import { memo, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, number } from 'framer-motion';
 import * as THREE from 'three';
 
@@ -91,6 +91,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { aside, form, track } from 'framer-motion/client';
+import { onPreviewProxyReady, preparePreview, resetPreview } from './Render/Render';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { ExportModal, ExportFormat } from './components/ExportModal';
@@ -475,6 +476,56 @@ export function remapKeyframesToSpeed(
 
 
 const settingsFolder = localStorage.getItem("wannacut_settings_folder");
+
+const formatTime = (seconds: number) => {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  const ms = Math.floor((seconds % 1) * 100);
+
+  // Formato HH:MM:SS se tiver mais de uma hora, senão MM:SS
+  const parts = [];
+  if (h > 0) parts.push(h.toString().padStart(2, '0'));
+  parts.push(m.toString().padStart(2, '0'));
+  parts.push(s.toString().padStart(2, '0'));
+
+  return `${parts.join(':')}.${ms.toString().padStart(2, '0')}`;
+};
+
+// Régua da timeline. Fica em memo, fora do App, para não ser refeita a cada
+// tick do relógio durante o play: só muda com o zoom ou a duração do projeto.
+const TimelineRuler = memo(({ totalDuration, pixelsPerSecond }: { totalDuration: number; pixelsPerSecond: number }) => {
+  // Choose tick interval so marks are always ~80px apart
+  const targetPx = 80;
+  const rawInterval = targetPx / pixelsPerSecond;
+  const niceIntervals = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  const tickInterval = niceIntervals.find(v => v >= rawInterval) ?? 600;
+  const labelEvery = tickInterval < 1 ? 10 : tickInterval < 10 ? 5 : 2;
+  // Sem clips, totalDuration é -Infinity. Cobre a mesma largura das tracks
+  // (duração + 60s, com mínimo de 10000px).
+  const projectDuration = Number.isFinite(totalDuration) ? Math.max(0, totalDuration) : 0;
+  const rulerDuration = Math.max(projectDuration + 60, 10000 / pixelsPerSecond);
+  const tickCount = Math.ceil(rulerDuration / tickInterval) + 1;
+
+  return (
+    <>
+      {Array.from({ length: tickCount }, (_, i) => {
+        const timeInSeconds = i * tickInterval;
+        const showLabel = i % labelEvery === 0;
+        return (
+          <div
+            key={i}
+            className="absolute border-l border-zinc-800/50 h-full text-[8px] pl-1 pt-1 text-zinc-500 font-mono pointer-events-none"
+            style={{ left: timeInSeconds * pixelsPerSecond }}
+          >
+            {showLabel ? formatTime(timeInSeconds) : ''}
+            <div className="absolute top-0 left-0 h-2 border-l border-zinc-700" />
+          </div>
+        );
+      })}
+    </>
+  );
+});
 
 export default function App() {
   const { t } = useTranslation();
@@ -1269,7 +1320,17 @@ const lastTimeRef = useRef<number | null>(null);
 
 //const [topClips, setTopClips] = useState<Clip [] | null>(null);
 const topClips = useRef<Clip[] | null >([]);
-const [topAudios, setTopAudios] = useState<Clip [] | null>(null);
+// Ref, e não state: muda a cada tick do play e re-renderizaria o editor inteiro à toa.
+const topAudiosRef = useRef<Clip[] | null>(null);
+// Todos os clips de tracks sem mute: o preview usa para pré-carregar e descartar áudio.
+const audioClipsRef = useRef<Clip[]>([]);
+// A timeline toda: o preview abre os próximos vídeos antes do corte chegar.
+const allClipsRef = useRef<Clip[]>([]);
+useEffect(() => {
+  const mutedTracks = new Set(tracks.filter(t => t.mute).map(t => t.id));
+  audioClipsRef.current = clips.filter(c => !mutedTracks.has(c.trackId));
+  allClipsRef.current = clips;
+}, [clips, tracks]);
 
 
 //State management for rendering feedback (per-project, see renderingProjects array)
@@ -1880,46 +1941,16 @@ useEffect(() => {
 }, [sidebarWidth]); // Adicione sidebarWidth como dependência para cálculo preciso
 
 //show what audios to play in audio preview
-const updateAudio = () => {
-  
+const updateAudio = (time: number = currentTime) => {
   //filter images cause it don't has audio
-  
-
-  const currentClips = clips.filter(clip => 
-    currentTime >= clip.start  && 
-    currentTime <= (clip.start  + clip.duration) && 
-    knowTypeByAssetName(clip.name) !== 'image' && knowTypeByAssetName(clip.name) !== 'text' &&
-    (tracks.find(t => t.id === clip.trackId)?.mute === false ||
-    !(tracks.find(t => t.id === clip.trackId)?.mute)) &&
-    (clip?.mute === false ||
-    !(clip?.mute))
-  );
-
-
-  //console.log('cc clips',currentClips)
-
-  if (currentClips.length == 0)
-  {
-    setTopAudios(null)
-    return
-  }  
-      
-
-  const winner = currentClips || null;
-
-  //console.log('present audios', winner)
-
-
-  const idsAtuais = topAudios?.map(c => c.id).join(',');
-  const idsNovos = winner?.map(c => c.id).join(',');
-
-
-    setTopAudios(winner);
-
-  if (idsAtuais !== idsNovos) {
-    //setTopAudios(winner);
-    console.log('winner is ', winner)
-  }
+  const mutedTracks = new Set(tracks.filter(t => t.mute).map(t => t.id));
+  const active = clips.filter(clip => {
+    if (time < clip.start || time > clip.start + clip.duration) return false;
+    if (clip.mute || mutedTracks.has(clip.trackId)) return false;
+    const type = knowTypeByAssetName(clip.name);
+    return type !== 'image' && type !== 'text';
+  });
+  topAudiosRef.current = active.length > 0 ? active : null;
 
 
 
@@ -1947,7 +1978,7 @@ const audioPlayersRef = useRef<Map<string, HTMLAudioElement>>(new Map());
 const getInterpolatedValue = (time: number, keyframes: Keyframe[]): number => {
   // 1. Se não houver keyframes, retorna o valor padrão (meio da escala = 0dB)
 
-  console.log('keys', keyframes)
+  //console.log('keys', keyframes)
   if (!keyframes || keyframes.length === 0) return 0.5;
 
   // 2. Garante que estão ordenados por tempo (importante para a busca)
@@ -1964,7 +1995,7 @@ const getInterpolatedValue = (time: number, keyframes: Keyframe[]): number => {
     const startKf = sorted[i];
     const endKf = sorted[i + 1];
 
-    console.log('middle', startKf, endKf)
+    //console.log('middle', startKf, endKf)
 
     if (time >= startKf.time && time <= endKf.time) {
       // Cálculo de Interpolação Linear (LERP)
@@ -2055,7 +2086,7 @@ const getInterpolatedValueWithFades_old = (
 
   // Debug solicitado
   if (type === 'opacity') {
-    console.log('basevalue', baseValue);
+    //console.log('basevalue', baseValue);
   }
 
   return applyFades(baseValue, time, clip, type);
@@ -2237,7 +2268,7 @@ useEffect(() => {
 
 
 const lastFrameTimeRef = useRef<number>(0);
-const FPS_LIMIT = 1000 / 24; // 30 FPS (aprox 33ms)
+const FPS_LIMIT =   1000 / projectConfig.fps // 1000 / 30; // 30 FPS (aprox 33ms)
 
 const getOpacityAtTime = (clip: Clip) => {
   if (!clip.keyframes || !clip.keyframes.opacity || clip.keyframes.opacity.length === 0) {
@@ -2248,7 +2279,7 @@ const getOpacityAtTime = (clip: Clip) => {
   const relativeTime = (currentTime - clip.start) + (clip.beginmoment || 0);
 
 
-  console.log('relative time', relativeTime)
+  //console.log('relative time', relativeTime)
 
   // Antes do primeiro keyframe
   if (relativeTime <= kfs[0].time) return kfs[0].value;
@@ -2260,7 +2291,7 @@ const getOpacityAtTime = (clip: Clip) => {
     const current = kfs[i];
     const next = kfs[i + 1];
 
-    console.log('current.value', current.value)
+    //console.log('current.value', current.value)
 
     if (relativeTime >= current.time && relativeTime <= next.time) {
       const range = next.time - current.time;
@@ -2307,7 +2338,7 @@ useEffect(() => {
   }*/
 
      renderer.setPixelRatio(1); // sem GPU: poupa processamento
-    console.log('🖥️ Renderizando via software (sem GPU selecionada)');
+    //console.log('🖥️ Renderizando via software (sem GPU selecionada)');
 
 
   renderer.setSize(projectConfig.width, projectConfig.height, false);
@@ -2323,7 +2354,7 @@ useEffect(() => {
   camera.lookAt(projectConfig.width / 2, -projectConfig.height / 2, 0);
   cameraRef.current = camera;
 
-  console.log("🚀 Three.js Engine Inicializado com Sucesso");
+  ///console.log("🚀 Three.js Engine Inicializado com Sucesso");
 
   return () => {
     if (rendererRef.current) {
@@ -2347,7 +2378,7 @@ useEffect(() => {
   cameraRef.current.position.set(width / 2, -height / 2, zPos);
   cameraRef.current.lookAt(width / 2, -height / 2, 0);
 
-  console.log(`🔧 Three.js redimensionado para ${width}×${height}`);
+  //console.log(`🔧 Three.js redimensionado para ${width}×${height}`);
 }, [projectConfig.width, projectConfig.height]);
 
 
@@ -2387,7 +2418,9 @@ const newDrawFrame = async (time:number | null = null, audios: any| null = null)
         getInterpolatedValueWithFades,
         invoke,
         settingsFolder,
-        topAudios: audios ? audios : topAudios, 
+        topAudios: audios ? audios : topAudiosRef.current, 
+        audioClips: audioClipsRef.current,
+        allClips: allClipsRef.current,
         isPlaying,
         timelineTransitions: timelineTransitionsRef.current,
       });
@@ -2398,7 +2431,8 @@ const newDrawFrame = async (time:number | null = null, audios: any| null = null)
 
 useEffect( () => {
 
-   newDrawFrame()
+   // No play quem desenha é o `animate`, depois que a mídia estiver pronta.
+   if (!isPlaying) newDrawFrame()
 
 }, [isPlaying])
 
@@ -2407,7 +2441,7 @@ useEffect( () => {
 
 
 const lastDrawTimeRef = useRef<number>(0);
-const FPS_target =  20 //projectConfig.fps ? projectConfig.fps : 24;
+const FPS_target =  projectConfig.fps ? projectConfig.fps : 24;
 const frameInterval = 1000 / FPS_target; // 100ms
 
 useEffect(() => {
@@ -2416,10 +2450,23 @@ useEffect(() => {
     updateAudio();
 
     const now = performance.now();
-    if (now - lastDrawTimeRef.current >= frameInterval) {
-      newDrawFrame()  
-      lastDrawTimeRef.current = now; 
+    // Durante o play quem desenha é o `animate`; desenhar aqui também
+    // sincronizaria o áudio duas vezes, com tempos diferentes.
+    if (isPlaying) return;
+
+    const draw = () => {
+      lastDrawTimeRef.current = performance.now();
+      newDrawFrame();
+    };
+    const wait = frameInterval - (now - lastDrawTimeRef.current);
+    if (wait <= 0) {
+      draw();
+      return;
     }
+    // Adia em vez de descartar: sem isso o último estado (ex.: projeto recém-aberto)
+    // podia não ser desenhado, nem ter o vídeo e o áudio pré-carregados.
+    const timer = setTimeout(draw, wait);
+    return () => clearTimeout(timer);
   
 
 
@@ -2433,6 +2480,50 @@ const lastUpdateRef = useRef<number>(0);
 
 const currentTimeRef = useRef(0);
 
+
+
+const isDrawingRef = useRef(false);
+const lastDrawRef = useRef(0);
+
+const updateActiveClipsRef = useRef<(time: number) => void>(() => {});
+updateActiveClipsRef.current = (time) => {
+  updatePreview(time);
+  updateAudio(time);
+};
+
+const animate = (time: number) => {
+  if (lastTimeRef.current !== null) {
+    currentTimeRef.current += (time - lastTimeRef.current) / 1000;
+
+    if (playheadRef.current) {
+      playheadRef.current.style.transform =
+        `translateX(${currentTimeRef.current * pixelsPerSecond}px)`;
+    }
+
+    // cronômetro da UI: pode ser lento
+    if (time - lastUpdateRef.current > 70) {
+      setCurrentTime(currentTimeRef.current);
+      lastUpdateRef.current = time;
+    }
+
+    // viewport: no fps do projeto, sem empilhar draws
+    if (!isDrawingRef.current && time - lastDrawRef.current >= frameInterval) {
+      lastDrawRef.current = time;
+      isDrawingRef.current = true;
+      // O state `currentTime` anda a cada 70 ms; sem isto o clip novo entrava atrasado.
+      updateActiveClipsRef.current(currentTimeRef.current);
+      newDrawFrame(currentTimeRef.current, topAudiosRef.current ?? [])
+        .finally(() => { isDrawingRef.current = false; });
+    }
+  }
+  lastTimeRef.current = time;
+  requestRef.current = requestAnimationFrame(animate);
+};
+
+
+
+
+/*
 
 const animate = (time: number) => {
   if (lastTimeRef.current !== null) {
@@ -2451,7 +2542,7 @@ const animate = (time: number) => {
 
    
  // 3. Updates the stopwatch status only occasionally.
-    if (time - lastUpdateRef.current > 100) {
+    if (time - lastUpdateRef.current > 80) {
       setCurrentTime(currentTimeRef.current); 
       lastUpdateRef.current = time;
     }
@@ -2461,16 +2552,29 @@ const animate = (time: number) => {
 };
 
 
+
+
+*/
+
 useEffect(() => {
+  let cancelled = false;
+
   if (isPlaying) {
-    requestRef.current = requestAnimationFrame(animate);
-    
+    preparePreview({
+      time: currentTimeRef.current,
+      videoClips: topClips.current ?? [],
+      audioClips: audioClipsRef.current,
+      currentProjectPath: String(currentProjectPath ?? ''),
+    }).then(() => {
+      if (!cancelled) requestRef.current = requestAnimationFrame(animate);
+    });
   } else {
     //if (requestRef.current) cancelAnimationFrame(requestRef.current);
     lastTimeRef.current = null;
     
   }
   return () => {
+    cancelled = true;
     if (requestRef.current) cancelAnimationFrame(requestRef.current);
   };
 }, [isPlaying]);
@@ -2478,6 +2582,34 @@ useEffect(() => {
 
 
 
+
+// Proxies 540p do preview: pede ao Rust os dos vídeos que estão na timeline.
+// Lista vazia (tela de projetos) cancela a geração em andamento.
+const proxyFileNames = isSetupOpen ? '' : [...new Set(
+  clips.map(c => c.name).filter(name => /\.(mp4|mov|mkv|avi)$/i.test(name || ''))
+)].sort().join('\n');
+
+useEffect(() => {
+  invoke('prepare_preview_proxies', {
+    projectPath: isSetupOpen ? '' : (currentProjectPath ?? ''),
+    fileNames: proxyFileNames ? proxyFileNames.split('\n') : [],
+  }).catch(err => console.warn('Falha ao preparar proxies:', err));
+}, [proxyFileNames, currentProjectPath, isSetupOpen]);
+
+// Chamado pelo listener abaixo, que é registrado uma única vez.
+const onProxyReadyRef = useRef<(projectPath: string, fileName: string) => void>(() => {});
+onProxyReadyRef.current = (projectPath, fileName) => {
+  if (projectPath !== currentProjectPath) return;
+  onPreviewProxyReady(fileName);
+  if (!isPlaying && !isSetupOpen) newDrawFrame();
+};
+
+useEffect(() => {
+  const unlisten = listen<{ project_path: string; file_name: string }>('preview-proxy-ready', ({ payload }) => {
+    onProxyReadyRef.current(payload.project_path, payload.file_name);
+  });
+  return () => { unlisten.then(stop => stop()); };
+}, []);
 
 const seekToNearestCut = (direction: 1 | -1) => {
   const currentTime = currentTimeRef.current;
@@ -3334,20 +3466,6 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
 
   //Formating pos lable for min and segs
 
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
-    const ms = Math.floor((seconds % 1) * 100);
-
-    // Formato HH:MM:SS se tiver mais de uma hora, senão MM:SS
-    const parts = [];
-    if (h > 0) parts.push(h.toString().padStart(2, '0'));
-    parts.push(m.toString().padStart(2, '0'));
-    parts.push(s.toString().padStart(2, '0'));
-
-    return `${parts.join(':')}.${ms.toString().padStart(2, '0')}`;
-  };
 
   //allow multiples selections with shift and ctrl
   const toggleAssetSelection = (asset: Asset, isShift: boolean) => {
@@ -3417,7 +3535,7 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
             showNotify(t('notify.assetDeleted', { name: a.name }), "success");
           } catch (err) {
             showNotify(t('notify.assetDeleteError'), "error");
-            console.log('err to delete asset: ',err )
+            //console.log('err to delete asset: ',err )
             
           }
       })
@@ -4026,7 +4144,7 @@ const handleDragStartEffect = (
   
   e.dataTransfer.dropEffect = 'copy';
 
-  console.log('transitions effects', e)
+  //console.log('transitions effects', e)
 
   
   //console.log(`Dragging effect: ${effectId} (${category})`);
@@ -4048,7 +4166,7 @@ const handleDragStartTransition = (
   //e.dataTransfer.effectAllowed = 'copyMove';
 
 
-  console.log('transitions transfer', e)
+  //console.log('transitions transfer', e)
   
 };
 
@@ -4819,7 +4937,7 @@ const startResizingTransition = (
   const maxLeft = clipLeft ? clipLeft.duration * 0.5 : 10;
   const maxRight = clipRight ? clipRight.duration * 0.5 : 10;
 
-  console.log('max: ',maxLeft, maxRight, side)
+  //console.log('max: ',maxLeft, maxRight, side)
 
   const onMouseMove = (ev: MouseEvent) => {
     const dx = (ev.clientX - startX) / pixelsPerSecondRef.current;
@@ -5002,7 +5120,7 @@ const loadProjects = async (explicitRootPath?: string) => {
 const handleFinishSetup = async () => {
 
 
-  console.log('handle finished', rootPath, projectName)
+  //console.log('handle finished', rootPath, projectName)
 
   if (rootPath && projectName) {
     try {
@@ -5060,6 +5178,9 @@ const openProjectEarly = async (parsed: JSON) => {
 
 
 const openProject = async (path: string) => {
+
+  setIsPlaying(false);
+  resetPreview();
 
 
   
@@ -6566,7 +6687,7 @@ return (
         {/* Editor Header */}
         <header className="h-12 border-b border-zinc-800 flex items-center justify-between px-4 bg-[#111] z-10 shadow-md">
           <div className="flex items-center gap-4">
-            <button onClick={() => {setIsSetupOpen(true); setIsProjectLoaded(false)}} className="text-zinc-500 hover:text-white text-[10px] font-bold">{t('header.back')}</button>
+            <button onClick={() => {setIsPlaying(false); resetPreview(); setIsSetupOpen(true); setIsProjectLoaded(false)}} className="text-zinc-500 hover:text-white text-[10px] font-bold">{t('header.back')}</button>
             <h1 className="text-[11px] font-black uppercase text-white tracking-widest">{projectName}</h1>
           </div>
           <div className="flex items-center gap-3">
@@ -6841,7 +6962,8 @@ return (
                                   time: currentTime, projectConfig, currentProjectPath,
                                   sceneRef, rendererRef, cameraRef, topClips, groupsRef,
                                   getInterpolatedValueWithFades, invoke, settingsFolder,
-                                  topAudios, isPlaying: false,
+                                  topAudios: topAudiosRef.current, isPlaying: false,
+                                  useOriginalVideo: true, // a imagem salva não pode vir do proxy 540p
                                 });
                                 const pixels = new Uint8Array(W * H * 4);
                                 rendererRef.current.readRenderTargetPixels(rt, 0, 0, W, H, pixels);
@@ -6895,7 +7017,8 @@ return (
                                   time: currentTime, projectConfig, currentProjectPath,
                                   sceneRef, rendererRef, cameraRef, topClips, groupsRef,
                                   getInterpolatedValueWithFades, invoke, settingsFolder,
-                                  topAudios, isPlaying: false,
+                                  topAudios: topAudiosRef.current, isPlaying: false,
+                                  useOriginalVideo: true, // a imagem salva não pode vir do proxy 540p
                                 });
                                 const pixels = new Uint8Array(W * H * 4);
                                 rendererRef.current.readRenderTargetPixels(rt, 0, 0, W, H, pixels);
@@ -7262,31 +7385,7 @@ return (
       }}
 
     >
-      {(() => {
-        // Choose tick interval so marks are always ~80px apart
-        const targetPx = 80;
-        const rawInterval = targetPx / pixelsPerSecond;
-        const niceIntervals = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-        const tickInterval = niceIntervals.find(v => v >= rawInterval) ?? 600;
-        const labelEvery = tickInterval < 1 ? 10 : tickInterval < 10 ? 5 : 2;
-        const tDuration = 36000
-        const tickCount = Math.ceil(tDuration / tickInterval) + 1;
-
-        return [...Array(tickCount)].map((_, i) => {
-          const timeInSeconds = i * tickInterval;
-          const showLabel = i % labelEvery === 0;
-          return (
-            <div
-              key={i}
-              className="absolute border-l border-zinc-800/50 h-full text-[8px] pl-1 pt-1 text-zinc-500 font-mono pointer-events-none"
-              style={{ left: timeInSeconds * pixelsPerSecond }}
-            >
-              {showLabel ? formatTime(timeInSeconds) : ''}
-              <div className="absolute top-0 left-0 h-2 border-l border-zinc-700" />
-            </div>
-          );
-        });
-      })()}
+      <TimelineRuler totalDuration={totalDuration} pixelsPerSecond={pixelsPerSecond} />
     </div>
   </div>
 
@@ -8181,6 +8280,7 @@ return (
               {assetTarget?.type === 'audio' && (
                 <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
                   <Waveform  
+                    clip={clip}
                     path={`${currentProjectPath}/videos/${clip.name}`} 
                     color="rgba(255, 255, 255, 0.3)" // Cor clara e semi-transparente sobre o fundo colorido
                   />

@@ -73,7 +73,7 @@ export type ExportKind  = 'video' | 'audio';
 export interface ExportOptions {
   targetPath: string;
   fps: number;
-  projectConfig: { width: number; height: number };
+  projectConfig: { width: number; height: number; sampleRate?: number };
   currentProjectPath: string;
   clips: any[];
   /** Not read during export — kept for API compatibility; the export creates its own isolated scene. */
@@ -171,6 +171,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         currentProjectPath,
         getInterpolatedValueWithFades,
         (p) => onProgress?.(Math.floor(p * 0.8)),   // 0→80%
+        projectConfig.sampleRate || undefined,
       );
 
       onProgress?.(80);
@@ -405,6 +406,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       currentProjectPath,
       getInterpolatedValueWithFades,
       (p) => onProgress?.(60 + Math.floor(p * 0.2)),
+      projectConfig.sampleRate || undefined,
     );
     console.log(`[Export] mix de áudio levou ${((performance.now() - audioStartedAt) / 1000).toFixed(2)}s`);
 
