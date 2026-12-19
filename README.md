@@ -8,25 +8,26 @@
 
 **This is Free CapCut available for Linux and Windows. More complete than other projects in the community: So give a star to the project if you like.** **I am accepting recommendations**
 
+<br>
 
-<div style="display: flex; flex-direction: row; justify-content: space-between; align-item: center ">
+> [!CAUTION]
+> ### ⚡ What's new in 0.4.1: a faster, lighter WannaCut
+>
+> WannaCut has been heavily optimized in this version:
+>
+> - **Fluid preview:** much smoother playback, even on timelines with many quick cuts.
+> - **Much lower RAM usage:** the editor now needs far less memory to run your projects.
+> - **Video proxy system:** lightweight copies of your videos are created automatically in the background to keep editing fluid. Exports always use your original files, at full quality.
+
+<br>
 
 <p align="left">
   <a href="https://wannacut.app/">
-    <img src="https://wannacut.app/logoWannaCut.png" alt="Made in Brazil" width="120" height="120" />
+    <img src="https://wannacut.app/logoWannaCut.png" alt="WannaCut" width="120" height="120" />
   </a>
 </p>
 
-<p align="right">
-  <a href="https://feitonobrasil.dev.br">
-    <img src="https://selo.feitonobrasil.dev.br/en/custom/1x.svg?color=%234141b4" alt="Made in Brazil" width="120" height="120" />
-  </a>
-</p>
-
-</div>
-
-
-### **Status:** 🛠️ _Version 0.3.0_ **Under Development ❗❗❗** _(Beta)_
+### **Status:** 🛠️ _Version 0.4.1_ **Under Development ❗❗❗** _(Beta)_
 
 ----------
 
