@@ -2383,7 +2383,27 @@ fn handle_media_request(request: tiny_http::Request) {
     let _ = request.respond(response);
 }
 
+/// Ajustes do player do WebKitGTK. Precisam vir antes de a janela ser criada.
+#[cfg(target_os = "linux")]
+fn configure_linux_media() {
+    let set_default = |name: &str, value: &str| {
+        if std::env::var_os(name).is_none() {
+            std::env::set_var(name, value);
+        }
+    };
+    // Conforme o codec e o decodificador (ex.: VP9 em placa Intel), o WebKit recebe o
+    // quadro numa memória de GPU que não consegue copiar para o WebGL, e o preview
+    // virava chuvisco. Assim os quadros sempre chegam pela memória comum.
+    set_default("WEBKIT_GST_DISABLE_GL_SINK", "1");
+    // Os vídeos do preview tocam com volume 0 (o som vem do Tone.js). Sem isto o
+    // PipeWire guarda esse 0 e o aplica a outros players de vídeo do sistema.
+    set_default("PULSE_PROP", "state.restore-props=false");
+}
+
 fn main() {
+    #[cfg(target_os = "linux")]
+    configure_linux_media();
+
     thread::spawn(move || {
         let server = match Server::http("127.0.0.1:1234") {
             Ok(s) => s,

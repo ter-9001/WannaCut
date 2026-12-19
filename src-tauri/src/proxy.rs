@@ -19,6 +19,9 @@ const PROXY_SHORT_SIDE: u32 = 540;
 const MIN_SOURCE_SHORT_SIDE: u32 = 720;
 const PROXY_SUFFIX: &str = ".proxy.mp4";
 const TEMP_SUFFIX: &str = ".proxy.tmp";
+/// Pasta com os pedaços já convertidos: se o app fechar no meio, continua deles.
+const PARTS_SUFFIX: &str = ".parts";
+const PART_SECONDS: u32 = 60;
 /// Não gera proxies se sobrar menos que isso no disco.
 const MIN_FREE_BYTES: u64 = 3 * 1024 * 1024 * 1024;
 
@@ -96,16 +99,29 @@ fn project_proxy(project: &Path, file_name: &str) -> Option<PreviewProxy> {
     find_proxy(&project.join("videos").join(file_name), &project.join("proxies"))
 }
 
-fn probe_size(source: &Path) -> Option<(u32, u32)> {
+fn ffprobe(source: &Path, entries: &str) -> Option<String> {
     let output = Command::new("ffprobe")
         .args(["-v", "error", "-select_streams", "v:0"])
-        .args(["-show_entries", "stream=width,height", "-of", "csv=p=0:s=x"])
+        .args(["-show_entries", entries, "-of", "csv=p=0:s=x"])
         .arg(source)
         .output()
         .ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
-    let (w, h) = text.lines().next()?.trim().trim_end_matches('x').split_once('x')?;
+    Some(text.lines().next()?.trim().trim_end_matches('x').to_string())
+}
+
+fn probe_size(source: &Path) -> Option<(u32, u32)> {
+    let text = ffprobe(source, "stream=width,height")?;
+    let (w, h) = text.split_once('x')?;
     Some((w.parse().ok()?, h.parse().ok()?))
+}
+
+/// Duração em segundos (0 se o arquivo não informar).
+fn probe_duration(source: &Path) -> f64 {
+    ["stream=duration", "format=duration"]
+        .iter()
+        .find_map(|entry| ffprobe(source, entry)?.parse().ok())
+        .unwrap_or(0.0)
 }
 
 #[cfg(unix)]
@@ -121,10 +137,33 @@ fn free_bytes(_dir: &Path) -> Option<u64> {
     None
 }
 
+/// Se o app fechar (ou cair), a conversão para junto. Sem isto o ffmpeg continuava
+/// sozinho, pesando no PC, e o resultado era jogado fora.
+#[cfg(target_os = "linux")]
+fn die_with_app(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    extern "C" {
+        fn prctl(option: i32, ...) -> i32;
+    }
+    const PR_SET_PDEATHSIG: i32 = 1;
+    const SIGTERM: std::ffi::c_ulong = 15;
+    // SAFETY: prctl é uma chamada direta ao kernel, segura entre o fork e o exec.
+    unsafe {
+        command.pre_exec(|| {
+            prctl(PR_SET_PDEATHSIG, SIGTERM);
+            Ok(())
+        });
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn die_with_app(_command: &mut Command) {}
+
 fn ffmpeg_low_priority() -> Command {
     if cfg!(unix) {
         let mut command = Command::new("nice");
         command.args(["-n", "15", "ffmpeg"]);
+        die_with_app(&mut command);
         command
     } else {
         Command::new("ffmpeg")
@@ -144,7 +183,65 @@ fn clean_stale(project: &Path, converting: Option<String>) {
         if stale_proxy || abandoned {
             let _ = fs::remove_file(entry.path());
         }
+        if name.strip_suffix(PARTS_SUFFIX).is_some_and(|key| !keys.contains(key)) {
+            let _ = fs::remove_dir_all(entry.path());
+        }
     }
+}
+
+fn run_ffmpeg(command: &mut Command) -> Result<(), String> {
+    let status = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| e.to_string())?;
+    if status.success() { Ok(()) } else { Err(format!("ffmpeg terminou com {status}")) }
+}
+
+/// Converte só os pedaços que faltam e devolve a lista para o ffmpeg juntar.
+fn build_parts(source: &Path, parts: &Path) -> Result<PathBuf, String> {
+    // Lado menor em 540 (funciona para vertical). GOP curto deixa o seek rápido.
+    let scale = format!(
+        "scale='if(gt(iw,ih),-2,{s})':'if(gt(iw,ih),{s},-2)'",
+        s = PROXY_SHORT_SIDE
+    );
+    // O último pedaço vai até o fim do vídeo, então tem entre 1 e 2 vezes o tamanho.
+    let count = (probe_duration(source) as u32 / PART_SECONDS).max(1);
+    let mut list = String::new();
+
+    for index in 0..count {
+        let is_last = index + 1 == count;
+        let name = format!("{index:04}.mp4");
+        list.push_str(&format!("file '{name}'\n"));
+        if !is_last {
+            list.push_str(&format!("duration {PART_SECONDS}\n"));
+        }
+        if parts.join(&name).exists() {
+            continue;
+        }
+
+        let temp = parts.join("parcial.tmp");
+        let mut command = ffmpeg_low_priority();
+        // 2 threads: com 4, um vídeo 4K ocupava 7 núcleos e o preview engasgava.
+        command.args(["-v", "error", "-nostdin", "-y", "-threads", "2"]);
+        command.args(["-ss", &(index * PART_SECONDS).to_string()]);
+        if !is_last {
+            command.args(["-t", &PART_SECONDS.to_string()]);
+        }
+        command.arg("-i").arg(source)
+            .args(["-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &scale])
+            .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-g", "12"])
+            .args(["-pix_fmt", "yuv420p", "-threads", "2", "-f", "mp4"])
+            .arg(&temp);
+        run_ffmpeg(&mut command)?;
+        // Só ganha o nome final depois de completo.
+        fs::rename(&temp, parts.join(&name)).map_err(|e| e.to_string())?;
+    }
+
+    let list_path = parts.join("lista.txt");
+    fs::write(&list_path, list).map_err(|e| e.to_string())?;
+    Ok(list_path)
 }
 
 /// Ok(true) = gerado. Ok(false) = não precisa.
@@ -163,27 +260,22 @@ fn build_proxy(source: &Path, dir: &Path) -> Result<bool, String> {
     let temp: PathBuf = dir.join(format!("{key}{TEMP_SUFFIX}"));
     let target = dir.join(format!("{key}-{width}x{height}{PROXY_SUFFIX}"));
 
-    // Lado menor em 540 (funciona para vertical). GOP curto deixa o seek rápido.
-    let scale = format!(
-        "scale='if(gt(iw,ih),-2,{s})':'if(gt(iw,ih),{s},-2)'",
-        s = PROXY_SHORT_SIDE
-    );
-    let status = ffmpeg_low_priority()
-        .args(["-v", "error", "-nostdin", "-y", "-threads", "4", "-i"])
-        .arg(source)
-        .args(["-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &scale])
-        .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-g", "12"])
-        .args(["-pix_fmt", "yuv420p", "-threads", "4", "-movflags", "+faststart", "-f", "mp4"])
-        .arg(&temp)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|e| e.to_string())?;
+    let parts = dir.join(format!("{key}{PARTS_SUFFIX}"));
+    fs::create_dir_all(&parts).map_err(|e| e.to_string())?;
+    let list = build_parts(source, &parts)?;
 
-    if !status.success() {
+    let joined = run_ffmpeg(
+        ffmpeg_low_priority()
+            .args(["-v", "error", "-nostdin", "-y", "-f", "concat", "-i"])
+            .arg(&list)
+            .args(["-c", "copy", "-movflags", "+faststart", "-f", "mp4"])
+            .arg(&temp),
+    );
+    // Pedaços que não juntam não servem: a próxima tentativa recomeça do zero.
+    let _ = fs::remove_dir_all(&parts);
+    if let Err(e) = joined {
         let _ = fs::remove_file(&temp);
-        return Err(format!("ffmpeg terminou com {status}"));
+        return Err(e);
     }
     fs::rename(&temp, &target).map_err(|e| e.to_string())?;
     Ok(true)
