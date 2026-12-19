@@ -17,7 +17,7 @@
 
 import { useTranslation } from 'react-i18next';
 
-import { memo, useState, useRef, useEffect } from 'react';
+import { memo, useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { motion, AnimatePresence, number } from 'framer-motion';
 import * as THREE from 'three';
 
@@ -494,6 +494,15 @@ const formatTime = (seconds: number) => {
 
 // Régua da timeline. Fica em memo, fora do App, para não ser refeita a cada
 // tick do relógio durante o play: só muda com o zoom ou a duração do projeto.
+// Posição da agulha de cada projeto, guardada neste computador.
+const playheadKey = (projectPath: string) => `wannacut_playhead:${projectPath}`;
+
+function loadPlayhead(projectPath: string, clips: any[]): number {
+  const saved = Number(localStorage.getItem(playheadKey(projectPath)));
+  const projectEnd = Math.max(0, ...clips.map(c => c.start + c.duration));
+  return saved > 0 ? Math.min(saved, projectEnd) : 0;
+}
+
 const TimelineRuler = memo(({ totalDuration, pixelsPerSecond }: { totalDuration: number; pixelsPerSecond: number }) => {
   // Choose tick interval so marks are always ~80px apart
   const targetPx = 80;
@@ -2354,6 +2363,11 @@ useEffect(() => {
   camera.lookAt(projectConfig.width / 2, -projectConfig.height / 2, 0);
   cameraRef.current = camera;
 
+  // Os grupos antigos pertencem à cena do projeto anterior.
+  groupsRef.current.clear();
+  // O desenho pedido ao abrir o projeto aconteceu antes de o renderer existir.
+  newDrawFrame();
+
   ///console.log("🚀 Three.js Engine Inicializado com Sucesso");
 
   return () => {
@@ -2479,6 +2493,46 @@ useEffect(() => {
 const lastUpdateRef = useRef<number>(0); 
 
 const currentTimeRef = useRef(0);
+
+// Guarda a posição da agulha enquanto o projeto está aberto, inclusive durante o play.
+useEffect(() => {
+  if (isSetupOpen || !currentProjectPath) return;
+  const key = playheadKey(String(currentProjectPath));
+  let lastSaved = currentTimeRef.current;
+  const save = () => {
+    if (currentTimeRef.current === lastSaved) return;
+    lastSaved = currentTimeRef.current;
+    localStorage.setItem(key, String(lastSaved));
+  };
+  const timer = setInterval(save, 1000);
+  window.addEventListener('pagehide', save);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener('pagehide', save);
+    save();
+  };
+}, [isSetupOpen, currentProjectPath]);
+
+// Ao abrir um projeto: põe a agulha na tela e rola a timeline até ela.
+const shouldRevealPlayheadRef = useRef(false);
+
+const restorePlayhead = (time: number) => {
+  currentTimeRef.current = time;
+  setCurrentTime(time);
+  shouldRevealPlayheadRef.current = true;
+};
+
+useLayoutEffect(() => {
+  // A timeline só tem a largura final depois que totalDuration é calculado.
+  const timeline = timelineContainerRef.current;
+  const isReady = currentTimeRef.current === 0 || totalDuration >= currentTimeRef.current;
+  if (isSetupOpen || !shouldRevealPlayheadRef.current || !isReady || !timeline || !playheadRef.current) return;
+
+  shouldRevealPlayheadRef.current = false;
+  const position = currentTimeRef.current * pixelsPerSecond;
+  playheadRef.current.style.transform = `translateX(${position}px)`;
+  timeline.scrollLeft = position - timeline.clientWidth / 3;
+}, [isSetupOpen, totalDuration, currentTime]);
 
 
 
@@ -5212,6 +5266,7 @@ const openProject = async (path: string) => {
     setAssets(parsed.assets || []);
     setTracks(parsed.tracks || []);
     setTimelineTransitions(parsed.timelineTransitions || []);
+    restorePlayhead(loadPlayhead(path, parsed.clips || []));
     //setProjectName(parsed.projectName || "Unnamed Project");
 
  
@@ -5222,6 +5277,7 @@ const openProject = async (path: string) => {
     loadSystemFonts()
   } catch (err) {
     console.log("No previous project file found, starting fresh.");
+    restorePlayhead(0);
     setIsProjectLoaded(true); // Allow saving for new projects too
     setIsSetupOpen(false);
   }
@@ -7525,7 +7581,7 @@ return (
             const rect = e.currentTarget.getBoundingClientRect();
             //const scrollLeft = timelineContainerRef.current?.scrollLeft || 0;
             const newPos = e.clientX   - rect.left  - (pixelsPerSecond/20); //calibration
-            currentTimeRef.current = playheadPos/pixelsPerSecond
+            currentTimeRef.current = newPos/pixelsPerSecond
             seekTo(currentTimeRef.current);
             setPlayheadPos(newPos);
             
