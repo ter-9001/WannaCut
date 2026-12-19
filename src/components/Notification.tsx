@@ -236,6 +236,7 @@ const Notifications = forwardRef<NotificationsRef, NotificationsProps>(({ onNewN
   // useEffect de notificações sem precisar recriar seu timer (dependências).
   const planRef = useRef<'free' | 'pro' | 'ultimate'>('free');
   const versionRef = useRef<string>('0.0.0');
+  const [appVersion, setAppVersion] = useState('');
   // Ref para a prop onNewNotifications: evita que o efeito de notificações
   // (abaixo) reexecute sempre que o pai renderizar com uma nova referência
   // de função inline.
@@ -258,6 +259,7 @@ const Notifications = forwardRef<NotificationsRef, NotificationsProps>(({ onNewN
     getVersion()
       .then((v) => {
         versionRef.current = v;
+        setAppVersion(v);
         console.log('bebe version: ',versionRef.current);
       })
       .catch((err) => console.error("Failed to get app version:", err));
@@ -453,7 +455,7 @@ const Notifications = forwardRef<NotificationsRef, NotificationsProps>(({ onNewN
             {/* Footer / Identificador do App */}
             <div className="p-3 bg-black/40 border-t border-white/5 flex items-center justify-between px-6">
               <span className="text-[7px] text-zinc-600 uppercase tracking-[0.5em] font-mono">
-                Wannacut // v.0.2 Beta
+                Wannacut // {appVersion && `v${appVersion} `}Beta
               </span>
               
             </div>
