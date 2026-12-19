@@ -2395,6 +2395,9 @@ fn configure_linux_media() {
     // quadro numa memória de GPU que não consegue copiar para o WebGL, e o preview
     // virava chuvisco. Assim os quadros sempre chegam pela memória comum.
     set_default("WEBKIT_GST_DISABLE_GL_SINK", "1");
+    // A partir do WebKitGTK 2.54, vídeos fora da página ficam parados. Os do preview
+    // nunca entram nela (são desenhados no WebGL), e a imagem não aparecia.
+    set_default("WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS", "1");
     // Os vídeos do preview tocam com volume 0 (o som vem do Tone.js). Sem isto o
     // PipeWire guarda esse 0 e o aplica a outros players de vídeo do sistema.
     set_default("PULSE_PROP", "state.restore-props=false");
