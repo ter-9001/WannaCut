@@ -91,7 +91,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { aside, form, track } from 'framer-motion/client';
-import { onPreviewProxyReady, preparePreview, resetPreview } from './Render/Render';
+import { mediaServerUrl, onPreviewProxyReady, preparePreview, resetPreview } from './Render/Render';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { ExportModal, ExportFormat } from './components/ExportModal';
@@ -4268,6 +4268,9 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
     };
 
+    const sourceVideoFailed2 = useRef(false);
+    const frame2Pending = useRef(false);
+
     // Render Video Frame to Auxiliar Monitor
     const renderFrame2 = async (time: number) => {
     if (!canvasRef2.current) return;
@@ -4305,7 +4308,25 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
         return;
       }
 
-      // --- VIDEO: extract frame via invoke, then draw centered ---
+      // --- VIDEO: <video> nativo (proxy 540p quando existe) ---
+      // Antes cada frame era um ffmpeg (~440 MB num 4K, até 1 s cada), pedido a cada
+      // 0,1 s: vários rodavam juntos e a RAM estourava.
+      const video = sourceVideoRef.current;
+      if (video?.getAttribute('src') && !sourceVideoFailed2.current) {
+        if (isPlaying2Ref.current) {
+          if (video.paused) video.play().catch(() => {});
+          // Corrige só deriva grande: o vídeo toca sozinho, o relógio é o áudio.
+          if (!video.seeking && Math.abs(video.currentTime - time) > 0.3) video.currentTime = time;
+        } else {
+          if (!video.paused) video.pause();
+          if (Math.abs(video.currentTime - time) > 0.02) video.currentTime = time;
+        }
+        return;
+      }
+
+      // Plano B (vídeo não abriu): um ffmpeg por vez, nunca vários juntos.
+      if (frame2Pending.current) return;
+      frame2Pending.current = true;
       try {
         // Busca o frame exato via invoke
         const frameBase64: string = await invoke("get_video_frame", { 
@@ -4319,6 +4340,7 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
         img.onload = () => drawCenteredOnCanvas2(img);
         img.src = frameBase64;
       } catch (_err) {
+        frame2Pending.current = false;
         // On any frame error, just fill the canvas black — no console noise.
         const ctx = canvasRef2.current?.getContext("2d");
         if (ctx && canvasRef2.current) {
@@ -4331,6 +4353,7 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
     // Carrega o sourceAsset: busca duração via invoke e configura áudio (se houver)
     useEffect(() => {
       if (!sourceAsset) return;
+      stopSourceVideo2();
 
       // Reset ao trocar de asset
       hasAudio2.current = true;
@@ -4356,6 +4379,26 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
 
       // Busca duração real via invoke (funciona com ou sem áudio)
       const filePath = `${currentProjectPath}/videos/${sourceAsset.name}`;
+
+      const video = sourceVideoRef.current;
+      sourceVideoFailed2.current = false;
+      frame2Pending.current = false;
+      if (video) {
+        video.onerror = () => {
+          // Vídeo que o player não abre: some, e o canvas (ffmpeg) assume.
+          sourceVideoFailed2.current = true;
+          video.style.display = 'none';
+          renderFrame2(internalTime2.current);
+        };
+        video.style.display = '';
+        invoke<{ path: string } | null>('get_preview_proxy', { projectPath: currentProjectPath, fileName: sourceAsset.name })
+          .catch(() => null)
+          .then(proxy => {
+            if (sourceVideoRef.current !== video) return;
+            video.src = mediaServerUrl(proxy?.path ?? filePath);
+            video.currentTime = 0;
+          });
+      }
       invoke<{ duration: number }>('get_duration', { path: filePath })
         .then(meta => { sourceDuration2.current = meta.duration; })
         .catch(() => { sourceDuration2.current = 0; });
@@ -4368,8 +4411,6 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
           ? `${currentProjectPath}/extracted_audios/${audio}`
           : `${currentProjectPath}/videos/${sourceAsset.name}`;
 
-        let cancelled = false;
-
         const handleError = () => {
           console.error('[audioRef2] falhou ao decodificar áudio', {
             audioFilePath,
@@ -4379,25 +4420,14 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
         };
         audioEl.addEventListener('error', handleError);
 
-        // Antes: convertFileSrc(audioFilePath) -> asset://localhost/...
-        // Alguns nomes de arquivo com caracteres Unicode (ex: "：" fullwidth colon,
-        // "–" en-dash) fazem o protocolo asset:// falhar silenciosamente com
-        // MEDIA_ERR_SRC_NOT_SUPPORTED mesmo com o arquivo existindo. Lendo os bytes
-        // via invoke() e usando um data URL, o nome do arquivo nunca entra numa URL
-        // e o problema desaparece.
-        invoke<string>('get_audio_data', { path: audioFilePath })
-          .then(dataUrl => {
-            if (cancelled) return;
-            audioEl.src = dataUrl;
-          })
-          .catch((err) => {
-            console.error('[audioRef2] falhou ao ler arquivo de áudio', { audioFilePath, err });
-            if (!cancelled) hasAudio2.current = false;
-          });
+        // Pelo servidor de mídia: lê o arquivo aos poucos, e nomes com caracteres
+        // Unicode funcionam (pelo asset:// falhavam). O data URL de antes carregava o
+        // áudio inteiro na memória, em base64.
+        audioEl.src = mediaServerUrl(audioFilePath);
 
         return () => {
-          cancelled = true;
           audioEl.removeEventListener('error', handleError);
+          stopSourceVideo2();
         };
       }
     }, [sourceAsset]);
@@ -4412,6 +4442,7 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
       if (assetType2 === 'image') return;
 
       if (!isPlaying2) {
+        sourceVideoRef.current?.pause();
         if (audioRef2.current && hasAudio2.current) {
           audioRef2.current.pause();
           // Sync internal timer to audio position so they stay aligned on resume
@@ -4467,11 +4498,21 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
 
       return () => {
         clearInterval(interval);
+        sourceVideoRef.current?.pause();
         if (audioRef2.current && hasAudio2.current) {
           audioRef2.current.pause();
         }
       };
     }, [isPlaying2, sourceAsset]);
+
+    // Solta o vídeo do monitor (decodificador e buffers) ao trocar de asset.
+    function stopSourceVideo2() {
+      const video = sourceVideoRef.current;
+      if (!video?.getAttribute('src')) return;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
 
 
     const togglePlay2 = () => {
@@ -6826,6 +6867,17 @@ return (
           width={1280}
           height={720}
           className="w-full h-full object-contain"
+        />
+        {/* Vídeo do asset: o navegador desenha direto, sem copiar cada quadro. */}
+        <video
+          ref={sourceVideoRef}
+          muted
+          playsInline
+          preload="auto"
+          onLoadedMetadata={(e) => { e.currentTarget.muted = true; e.currentTarget.volume = 0; }}
+          className={`absolute inset-0 w-full h-full object-contain bg-black ${
+            knowTypeByAssetName(sourceAsset.name) === 'video' ? '' : 'hidden'
+          }`}
         />
         
         <audio 
