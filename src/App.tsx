@@ -7767,7 +7767,6 @@ return (
 
                 if (transitionData) {
                   e.stopPropagation(); // Importante para não propagar para a timeline pai
-                  alert(clip.trackId)
                   handleDropOnTimeline(e, clip.trackId);
                 } else if (effectData) {
                   e.stopPropagation(); // Importante para não propagar para a timeline pai

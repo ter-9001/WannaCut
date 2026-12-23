@@ -20,7 +20,8 @@
     "noUnusedParameters": true,
    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "#dragdrop": ["src/dragdrop/dragdrop.default.ts"]
     }
   },
   "include": ["src"],
