@@ -127,9 +127,11 @@ Just go to the [WannaCut Website](https://wannacut.app) and follow the instructi
 
 ## 🗺️ Roadmap (Upcoming Features)
 
--   [ ] **Mask:** Advanced shape masking (Rectangle, Circle, and Custom paths) with real-time hardware-accelerated feathering and opacity control.
-    
--   [ ] **Transitions:** Smooth, dynamic video and audio transitions (Fade, Cross Dissolve, Slide, and Zoom) with full duration customization directly on the timeline edges.
+-   [ ] **More Effects:** A larger library of video and audio effects to give your edits more style.
+
+-   [ ] **Windows Support:** WannaCut is coming back to Windows, with the same performance improvements as the Linux version.
+
+-   [ ] **Audio Equalizer:** Adjust bass, mids and treble of each clip to make voices clearer and music sound better.
 
 ----------
 
