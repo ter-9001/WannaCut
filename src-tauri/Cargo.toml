@@ -40,10 +40,17 @@ dirs = "5"
 machine-uid = "0.5"
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "2"
-ort = { version = "2.0.0-rc.12", features = ["cuda", "directml"] }
 hound = "3"
 sysinfo = "0.30"
 wgpu = "0.19" # Ou a versão mais recente compatível
 flate2 = "1"
 tar = "0.4"
 image = "0.25"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }

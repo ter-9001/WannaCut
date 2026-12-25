@@ -27,7 +27,11 @@ const ENGINE_URL: &str = "https://pub-591b6277df304d089f3df855a0e82176.r2.dev/en
 
 const MODEL_URL: &str        = "https://pub-591b6277df304d089f3df855a0e82176.r2.dev/models/htdemucs.safetensors";
 const ENGINE_DIRNAME: &str   = "htdemucs_inference";   // folder name inside tar.gz
-const ENGINE_BINARY: &str    = "htdemucs_inference";   // executable inside the folder
+// executable inside the folder
+#[cfg(not(windows))]
+const ENGINE_BINARY: &str    = "htdemucs_inference";
+#[cfg(windows)]
+const ENGINE_BINARY: &str    = "htdemucs_inference.exe";
 const MODEL_FILENAME: &str   = "htdemucs.safetensors";
 const USAGE_KEY_VOCAL: &str  = "usage_vocal_remover";
 
@@ -352,7 +356,7 @@ pub async fn remove_vocals(
     let output_dir = input.parent().unwrap_or(Path::new("."));
 
     // ── 5. Call engine subprocess ─────────────────────────────────
-    let output = tokio::process::Command::new(&bin)
+    let output = tokio::process::Command::from(crate::process::command(&bin))
         .arg("--input")      .arg(&audio_path)
         .arg("--output_dir") .arg(output_dir)
         .arg("--mode")       .arg(output_mode.as_str())

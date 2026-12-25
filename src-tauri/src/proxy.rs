@@ -14,6 +14,8 @@ use std::sync::Mutex;
 use std::time::UNIX_EPOCH;
 use tauri::{AppHandle, Emitter};
 
+use crate::process::{background_ffmpeg, command, stop_with_app};
+
 const PROXY_SHORT_SIDE: u32 = 540;
 /// Vídeos já pequenos não ganham proxy: a economia não paga a conversão.
 const MIN_SOURCE_SHORT_SIDE: u32 = 720;
@@ -100,7 +102,7 @@ fn project_proxy(project: &Path, file_name: &str) -> Option<PreviewProxy> {
 }
 
 fn ffprobe(source: &Path, entries: &str) -> Option<String> {
-    let output = Command::new("ffprobe")
+    let output = command("ffprobe")
         .args(["-v", "error", "-select_streams", "v:0"])
         .args(["-show_entries", entries, "-of", "csv=p=0:s=x"])
         .arg(source)
@@ -137,39 +139,6 @@ fn free_bytes(_dir: &Path) -> Option<u64> {
     None
 }
 
-/// Se o app fechar (ou cair), a conversão para junto. Sem isto o ffmpeg continuava
-/// sozinho, pesando no PC, e o resultado era jogado fora.
-#[cfg(target_os = "linux")]
-fn die_with_app(command: &mut Command) {
-    use std::os::unix::process::CommandExt;
-    extern "C" {
-        fn prctl(option: i32, ...) -> i32;
-    }
-    const PR_SET_PDEATHSIG: i32 = 1;
-    const SIGTERM: std::ffi::c_ulong = 15;
-    // SAFETY: prctl é uma chamada direta ao kernel, segura entre o fork e o exec.
-    unsafe {
-        command.pre_exec(|| {
-            prctl(PR_SET_PDEATHSIG, SIGTERM);
-            Ok(())
-        });
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn die_with_app(_command: &mut Command) {}
-
-fn ffmpeg_low_priority() -> Command {
-    if cfg!(unix) {
-        let mut command = Command::new("nice");
-        command.args(["-n", "15", "ffmpeg"]);
-        die_with_app(&mut command);
-        command
-    } else {
-        Command::new("ffmpeg")
-    }
-}
-
 /// Apaga restos de conversões interrompidas e proxies de vídeos que mudaram ou saíram.
 fn clean_stale(project: &Path, converting: Option<String>) {
     let Ok(videos) = fs::read_dir(project.join("videos")) else { return };
@@ -190,12 +159,14 @@ fn clean_stale(project: &Path, converting: Option<String>) {
 }
 
 fn run_ffmpeg(command: &mut Command) -> Result<(), String> {
-    let status = command
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()
+        .spawn()
         .map_err(|e| e.to_string())?;
+    stop_with_app(&child);
+    let status = child.wait().map_err(|e| e.to_string())?;
     if status.success() { Ok(()) } else { Err(format!("ffmpeg terminou com {status}")) }
 }
 
@@ -222,7 +193,7 @@ fn build_parts(source: &Path, parts: &Path) -> Result<PathBuf, String> {
         }
 
         let temp = parts.join("parcial.tmp");
-        let mut command = ffmpeg_low_priority();
+        let mut command = background_ffmpeg();
         // 2 threads: com 4, um vídeo 4K ocupava 7 núcleos e o preview engasgava.
         command.args(["-v", "error", "-nostdin", "-y", "-threads", "2"]);
         command.args(["-ss", &(index * PART_SECONDS).to_string()]);
@@ -265,7 +236,7 @@ fn build_proxy(source: &Path, dir: &Path) -> Result<bool, String> {
     let list = build_parts(source, &parts)?;
 
     let joined = run_ffmpeg(
-        ffmpeg_low_priority()
+        background_ffmpeg()
             .args(["-v", "error", "-nostdin", "-y", "-f", "concat", "-i"])
             .arg(&list)
             .args(["-c", "copy", "-movflags", "+faststart", "-f", "mp4"])

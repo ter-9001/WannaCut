@@ -1625,7 +1625,7 @@ const runVocalRemover = async (clip: Clip, mode: 'vocals_only' | 'instrumental_o
     if (result.instrumental) filesToAdd.push({ path: result.instrumental });
 
     for (const file of filesToAdd) {
-      const filename = file.path.split('/').pop()!;
+      const filename = file.path.split(/[\\/]/).pop()!;
       const destPath = `${currentProjectPath}/videos/${filename}`;
 
       await invoke('copy_file', { source: file.path, destination: destPath });

@@ -14,6 +14,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// No Windows, a versão final abre sem uma janela de terminal junto.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -55,6 +58,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use wgpu;
 
 
+mod process;
 mod proxy;
 mod plans;
 mod limits;
@@ -765,7 +769,7 @@ async fn get_asset_dimensions(path: String) -> Result<Dimensions, String> {
     // --- LÓGICA PARA VÍDEOS (Via OpenCV) ---
     // OpenCV abre o arquivo e lê o cabeçalho via FFmpeg interno do sistema
     // --- LÓGICA PARA VÍDEOS (Via FFmpeg) ---
-    let output = Command::new("ffprobe")
+    let output = process::command("ffprobe")
         .args([
             "-v",
             "error",
@@ -1290,7 +1294,7 @@ async fn download_initial_binary(bin_path: &Path) -> Result<(), String> {
 // Função para atualizar o yt-dlp existente
 async fn update_ytdlp(bin_path: &Path) -> Result<(), String> {
     println!("Iniciando Lazy Update do yt-dlp...");
-    let output = Command::new(bin_path)
+    let output = process::command(bin_path)
         .arg("-U")
         .output()
         .map_err(|e| format!("Falha ao executar comando de update: {}", e))?;
@@ -1381,7 +1385,7 @@ async fn download_video(
         args.push(format!("{}/%(title)s.%(ext)s", download_path.to_string_lossy()));
         args.push(url.clone());
 
-        let mut child = Command::new(path_to_bin)
+        let mut child = process::command(path_to_bin)
             .args(&args)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -1466,7 +1470,7 @@ async fn cancel_video_download(yt_pid: State<'_, YtDlpPid>) -> Result<(), String
     }
     #[cfg(windows)]
     {
-        let _ = Command::new("taskkill")
+        let _ = process::command("taskkill")
             .args(["/PID", &pid.to_string(), "/F"])
             .status();
     }
@@ -1505,7 +1509,7 @@ async fn generate_thumbnail(
 
     // Execute FFmpeg from system PATH
     // -ss: fast seek to timestamp / -i: input / -frames:v 1: capture one frame / -q:v 2: quality level
-    let output = std::process::Command::new("ffmpeg")
+    let output = process::command("ffmpeg")
         .args([
             "-ss",
             &time_seconds.to_string(), // Seek to specific time
@@ -1539,7 +1543,7 @@ async fn get_video_frame(path: String, time_ms: f64) -> Result<String, String> {
 
 
     // FFmpeg extrai o frame como JPEG para stdout
-    let output = Command::new("ffmpeg")
+    let output = process::command("ffmpeg")
         .args([
             "-ss",
             &format!("{:.3}", time_secs),
@@ -1622,7 +1626,7 @@ async fn assemble_exported_audio(
                 let _ = std::fs::remove_file(&target);
             }
 
-            let status = Command::new("ffmpeg")
+            let status = process::command("ffmpeg")
                 .args([
                     "-y",
                     "-i", source_wav.to_str().unwrap(),
@@ -1669,7 +1673,7 @@ async fn get_preview_frame(
     let time_secs = time_ms / 1000.0;
     let preview_width = width.unwrap_or(320);
 
-    let output = Command::new("ffmpeg")
+    let output = process::command("ffmpeg")
         .args([
             "-ss",
             &format!("{:.3}", time_secs),
@@ -1844,7 +1848,7 @@ async fn get_duration(path: String) -> Result<VideoMetadata, String> {
     println!("path: {}", path);
     
     
-    let output = Command::new("ffprobe")
+    let output = process::command("ffprobe")
         .args([
             "-v",
             "error",
@@ -1929,7 +1933,7 @@ async fn extract_audio(project_path: String, file_name: String) -> Result<String
     }
 
     // FFmpeg Command: -i (input), -vn (no video), -acodec libmp3lame (audio codec)
-    let status = Command::new("ffmpeg")
+    let status = process::command("ffmpeg")
         .arg("-i")
         .arg(&video_path)
         .arg("-vn")
@@ -1964,7 +1968,7 @@ async fn get_waveform_data(path: String) -> Result<WaveformData, String> {
     const MAX_PEAKS: usize = 20_000;
 
     // Use ffmpeg to read audio and output raw data (f32)
-    let output = Command::new("ffmpeg")
+    let output = process::command("ffmpeg")
         .args([
             "-i", &path, "-ar",
             "8000", // Reduce sample rate to 8kHz (sufficient for waveform visualization)
@@ -2159,12 +2163,21 @@ async fn sync_video_effect(settings_folder: String, video_name: String) -> Resul
 
 
 #[tauri::command]
-fn send_notification_system(title: String, body: String) {
-    Command::new("notify-send")
-        .arg(&title)
-        .arg(&body)
-        .spawn()
-        .ok();
+fn send_notification_system(app: AppHandle, title: String, body: String) {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        Command::new("notify-send")
+            .arg(&title)
+            .arg(&body)
+            .spawn()
+            .ok();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use tauri_plugin_notification::NotificationExt;
+        let _ = app.notification().builder().title(title).body(body).show();
+    }
 }
 
 
