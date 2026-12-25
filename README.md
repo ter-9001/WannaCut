@@ -11,13 +11,15 @@
 <br>
 
 > [!CAUTION]
-> ### ⚡ What's new in 0.4.1: a faster, lighter WannaCut
+> ### ⚡ What's new in 0.4.2: a faster, lighter WannaCut
 >
 > WannaCut has been heavily optimized in this version:
 >
 > - **Fluid preview:** much smoother playback, even on timelines with many quick cuts.
 > - **Much lower RAM usage:** the editor now needs far less memory to run your projects.
 > - **Video proxy system:** lightweight copies of your videos are created automatically in the background to keep editing fluid. Exports always use your original files, at full quality.
+>
+> **NOW ALSO ON <img src="./img_readme/flatpak.svg" alt="" width="18" height="18" align="absmiddle" /> FLATPAK AND <img src="./img_readme/windows.svg" alt="" width="18" height="18" align="absmiddle" /> WINDOWS**
 
 <br>
 
@@ -27,7 +29,7 @@
   </a>
 </p>
 
-### **Status:** 🛠️ _Version 0.4.1_ **Under Development ❗❗❗** _(Beta)_
+### **Status:** 🛠️ _Version 0.4.2_ **Under Development ❗❗❗** _(Beta)_
 
 ----------
 
@@ -128,8 +130,6 @@ Just go to the [WannaCut Website](https://wannacut.app) and follow the instructi
 ## 🗺️ Roadmap (Upcoming Features)
 
 -   [ ] **More Effects:** A larger library of video and audio effects to give your edits more style.
-
--   [ ] **Windows Support:** WannaCut is coming back to Windows, with the same performance improvements as the Linux version.
 
 -   [ ] **Audio Equalizer:** Adjust bass, mids and treble of each clip to make voices clearer and music sound better.
 
