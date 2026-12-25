@@ -11,14 +11,22 @@ import { buildExportPlan, ExportSegment } from "./Render/exportPlanner";
  */
 async function runWithConcurrency<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
   let cursor = 0;
+  let failure: { error: unknown } | null = null;
   const workerCount = Math.max(1, Math.min(limit, items.length));
   const runners = Array.from({ length: workerCount }, async () => {
-    while (cursor < items.length) {
+    // Se um falhar (ou a exportação for cancelada), ninguém começa outro item.
+    while (cursor < items.length && !failure) {
       const item = items[cursor++];
-      await worker(item);
+      try {
+        await worker(item);
+      } catch (error) {
+        failure ??= { error };
+      }
     }
   });
+  // Só retorna quando todos pararam, pra ninguém mexer nos arquivos depois.
   await Promise.all(runners);
+  if (failure) throw (failure as { error: unknown }).error;
 }
 
 
@@ -114,6 +122,10 @@ export interface ExportOptions {
   onProgress?: (percent: number) => void;
   onError?: (msg: string) => void;
   gpuName?: string | null; 
+  /** Identifica esta exportação no Rust (ver cancel_export). */
+  exportId: string;
+  /** Abortado quando o usuário cancela: a exportação para e apaga os temporários. */
+  signal: AbortSignal;
 }
 
 export async function exportVideo(opts: ExportOptions): Promise<void> {
@@ -123,12 +135,25 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     // the export never reads the live editor's Three.js objects — it always builds
     // its own isolated scene/renderer/camera/groups below, so it can't be corrupted
     // by whatever project is open in the editor or by other exports running in parallel.
-    getInterpolatedValueWithFades, settingsFolder, onProgress, onError,
+    getInterpolatedValueWithFades, settingsFolder, onError,
     exportKind  = 'video',
     exportCodec = 'mp4',
     timelineTransitions = [],
-    gpuName
+    gpuName,
+    exportId,
+    signal,
   } = opts;
+
+  // Todas as etapas reportam progresso, então é aqui que o cancelamento as interrompe.
+  const onProgress = (percent: number) => {
+    signal.throwIfAborted();
+    opts.onProgress?.(percent);
+  };
+  // Só chamar quando nada mais da exportação estiver rodando.
+  const discardIfCancelled = async () => {
+    if (!signal.aborted) return;
+    await invoke("discard_export_files", { projectPath: currentProjectPath }).catch(console.error);
+  };
 
   // ── Derived flags ────────────────────────────────────────────────────────
   const isAudioOnly = exportKind === 'audio';            // mp3 / wav
@@ -162,7 +187,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   // =========================================================================
   if (isAudioOnly) {
     try {
-      onProgress?.(0);
+      onProgress(0);
 
       // Fase A1 (0→80%): mix offline
       await renderAudioOffline(
@@ -170,11 +195,11 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         duration,
         currentProjectPath,
         getInterpolatedValueWithFades,
-        (p) => onProgress?.(Math.floor(p * 0.8)),   // 0→80%
+        (p) => onProgress(Math.floor(p * 0.8)),   // 0→80%
         projectConfig.sampleRate || undefined,
       );
 
-      onProgress?.(80);
+      onProgress(80);
 
       // Fase A2 (80→100%): Rust encode WAV → mp3/wav target
       await invoke("assemble_exported_audio", {
@@ -183,12 +208,14 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         codec: exportCodec,   // 'mp3' | 'wav'
         duration,
         gpuName: gpuName ?? null,
+        exportId,
       });
 
-      onProgress?.(100);
+      onProgress(100);
     } catch (err: any) {
-      onError?.(String(err));
+      if (!signal.aborted) onError?.(String(err));
     }
+    await discardIfCancelled();
     return;
   }
 
@@ -288,7 +315,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     totalComplexFrames + totalSimpleSegments * SIMPLE_SEGMENT_WEIGHT_FRAMES,
   );
   let workUnitsDone = 0;
-  const bumpProgress = () => onProgress?.(Math.min(60, Math.floor((workUnitsDone / totalWorkUnits) * 60)));
+  const bumpProgress = () => onProgress(Math.min(60, Math.floor((workUnitsDone / totalWorkUnits) * 60)));
 
   const segmentFiles: string[] = plan.map((_, idx) => `seg_${String(idx).padStart(6, '0')}.mp4`);
 
@@ -297,6 +324,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   // pra não estourar limite de processos/handles de arquivo abertos.
   const cutConcurrency = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   console.log(`[Export] ${simpleCount} corte(s) simples, ${complexCount} segmento(s) complexo(s), concorrência=${cutConcurrency}`);
+
+  let cutsPromise: Promise<void> = Promise.resolve();
 
   try {
     // Dispara TODOS os cortes simples em paralelo (limitado por
@@ -307,7 +336,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       .map((seg, idx) => ({ seg, idx }))
       .filter((e): e is { seg: Extract<ExportSegment, { kind: 'simple' }>; idx: number } => e.seg.kind === 'simple');
 
-    const cutsPromise = runWithConcurrency(simpleEntries, cutConcurrency, async ({ seg, idx }) => {
+    cutsPromise = runWithConcurrency(simpleEntries, cutConcurrency, async ({ seg, idx }) => {
+      signal.throwIfAborted();
       const assetStart = (seg.tStart - seg.clip.start) + (seg.clip.beginmoment || 0);
       const segDuration = seg.tEnd - seg.tStart;
 
@@ -319,6 +349,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         duration:    Math.max(0, segDuration),
         width:  W, height: H, fps,
         segIndex: idx,
+        exportId,
       });
       console.log(
         `[Export] segmento ${idx}: corte de "${seg.clip.name}" ` +
@@ -328,6 +359,9 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       workUnitsDone += SIMPLE_SEGMENT_WEIGHT_FRAMES;
       bumpProgress();
     });
+    // O erro é tratado no await lá embaixo; isto só evita o aviso de "unhandled rejection"
+    // se um corte falhar enquanto os frames ainda estão sendo renderizados.
+    cutsPromise.catch(() => {});
 
     // ── Fase B1 (0%→60%): segmentos complexos, sequenciais (frame a frame) ─
     // Rodam em paralelo com cutsPromise acima — não competem por recurso
@@ -340,6 +374,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       const segFrameCount = Math.max(1, Math.round((seg.tEnd - seg.tStart) * fps));
 
       for (let f = 0; f < segFrameCount; f++) {
+        signal.throwIfAborted();
         const t = seg.tStart + f / fps;
 
         offscreenRenderer.setRenderTarget(renderTarget);
@@ -384,6 +419,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       await invoke("assemble_frames_segment", {
         projectPath: currentProjectPath,
         segIndex: segIdx, fps, width: W, height: H,
+        exportId,
       });
       console.log(
         `[Export] segmento ${segIdx}: ${segFrameCount} frames renderizados, ` +
@@ -396,7 +432,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     await cutsPromise;
     console.log(`[Export] espera final pelos cortes simples: ${((performance.now() - cutsStartedWaitAt) / 1000).toFixed(2)}s`);
 
-    onProgress?.(60);
+    onProgress(60);
 
     // ── Fase B2 (60%→80%): mix de áudio offline ───────────────────────────
     const audioStartedAt = performance.now();
@@ -405,12 +441,12 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       duration,
       currentProjectPath,
       getInterpolatedValueWithFades,
-      (p) => onProgress?.(60 + Math.floor(p * 0.2)),
+      (p) => onProgress(60 + Math.floor(p * 0.2)),
       projectConfig.sampleRate || undefined,
     );
     console.log(`[Export] mix de áudio levou ${((performance.now() - audioStartedAt) / 1000).toFixed(2)}s`);
 
-    onProgress?.(80);
+    onProgress(80);
 
     // ── Fase B3 (80%→100%): Rust concatena os segmentos + acopla o áudio ──
     const concatStartedAt = performance.now();
@@ -420,14 +456,18 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       segmentFiles,
       duration,
       codec: exportCodec, // 'mp4' | 'mkv'
+      exportId,
     });
     console.log(`[Export] concat + mux final levou ${((performance.now() - concatStartedAt) / 1000).toFixed(2)}s`);
 
-    onProgress?.(100);
+    onProgress(100);
 
   } catch (err: any) {
-    onError?.(String(err));
+    if (!signal.aborted) onError?.(String(err));
   } finally {
+    await cutsPromise.catch(() => {});
+    await discardIfCancelled();
+
     offscreenRenderer.setRenderTarget(null);
     renderTarget.dispose();
 

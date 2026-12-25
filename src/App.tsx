@@ -1727,11 +1727,17 @@ const isRendering = renderingProjects.some(
 
 
 
+// Exportações em andamento, por projeto. `finished` resolve quando ela parou de verdade.
+const runningExports = useRef(new Map<string, { id: string; controller: AbortController; finished: Promise<void> }>());
+
 const handleCancelExport = async (targetProjectName?: string) => {
   const nameToCancel = targetProjectName ?? projectName;
+  const running = runningExports.current.get(nameToCancel);
+  running?.controller.abort();
+  setRenderingProjects(prev => prev.filter(r => r.projectName !== nameToCancel));
+  if (!running) return;
   try {
-    await invoke('cancel_export');
-    setRenderingProjects(prev => prev.filter(r => r.projectName !== nameToCancel));
+    await invoke('cancel_export', { exportId: running.id });
     console.log("Export cancelled for:", nameToCancel);
   } catch (err) {
     console.error("Failed to cancel export:", err);
@@ -1760,12 +1766,26 @@ const startExport = async (format: ExportFormat) => {
     return [...prev, { projectName, renderStatus: 'rendering', renderPercent: 0 }];
   });
 
+  // A exportação anterior deste projeto (cancelada) usa os mesmos arquivos temporários.
+  const previousExport = runningExports.current.get(projectName)?.finished;
+  const exportId = crypto.randomUUID();
+  const controller = new AbortController();
+  let markFinished = () => {};
+  const thisExport = {
+    id: exportId,
+    controller,
+    finished: new Promise<void>(resolve => { markFinished = resolve; }),
+  };
+  runningExports.current.set(projectName, thisExport);
+
   try {
     if (!currentProjectPath) return;
  
-    const safeName = (currentProjectPath as string)
-      .replace(/[^a-z0-9]/gi, '_')
-      .toLowerCase();
+    // Só o nome do projeto, sem o caminho das pastas
+    const safeName = ((currentProjectPath as string).split(/[\\/]/).filter(Boolean).pop() ?? '')
+      .replace(/[^\p{L}\p{N}]+/gu, '_')
+      .replace(/^_+|_+$/g, '')
+      .toLowerCase() || 'video';
  
     // Escolhe extensão e filtro baseados no formato
     const ext = format.codec; // 'mp4' | 'mkv' | 'mp3' | 'wav'
@@ -1780,15 +1800,20 @@ const startExport = async (format: ExportFormat) => {
     });
  
     if (!targetPath) {
-      setRenderingProjects(prev => prev.filter(r => r.projectName !== projectName));
+      if (!controller.signal.aborted) setRenderingProjects(prev => prev.filter(r => r.projectName !== projectName));
       return;
     }
  
+    await previousExport;
+    if (controller.signal.aborted) return; // cancelado com a janela de salvar aberta
+
     const fps = projectConfig.fps || 30;
     const capturedProjectName = projectName; // capture for closures
 
 
     await exportVideo({
+      exportId,
+      signal: controller.signal,
       targetPath: targetPath as string,
       fps,
       projectConfig,
@@ -1819,6 +1844,8 @@ const startExport = async (format: ExportFormat) => {
       },
     });
 
+    if (controller.signal.aborted) return;
+
     setRenderingProjects(prev =>
       prev.map(r =>
         r.projectName === capturedProjectName
@@ -1829,7 +1856,10 @@ const startExport = async (format: ExportFormat) => {
  
   } catch (error) {
     console.error('Export Error:', error);
-    setRenderingProjects(prev => prev.filter(r => r.projectName !== projectName));
+    if (!controller.signal.aborted) setRenderingProjects(prev => prev.filter(r => r.projectName !== projectName));
+  } finally {
+    markFinished();
+    if (runningExports.current.get(projectName) === thisExport) runningExports.current.delete(projectName);
   }
 };
  
@@ -4147,6 +4177,8 @@ const handleDropOnClip = async (e: React.DragEvent, targetClipId: string) => {
                 id: crypto.randomUUID(),
                 name: data.effectId, 
                 category: data.category,
+                // Tremor leve, pra aparecer assim que é aplicado (% da tela e Hz)
+                ...(data.effectId === 'camera_shake' && { vIntensity: 2, hIntensity: 2, frequency: 3 }),
                 instanceId: crypto.randomUUID() // Use um ID único para cada instância
               }
             ];
@@ -4706,7 +4738,8 @@ const handleDropOnEmptyArea = (e: React.DragEvent) => {
   const container = e.currentTarget.getBoundingClientRect();
   
   // Cálculo do tempo de drop baseado no scroll e zoom
-  const x = e.clientX - container.left;
+  // Desconta o cabeçalho das tracks, igual à agulha (movePlayhead)
+  const x = e.clientX - container.left - (asidetrackwidth + 15);
   const scrollLeft = timelineContainerRef.current?.scrollLeft || 0;
   const dropTime = Math.max(0, (x + scrollLeft) / pixelsPerSecond);
 
@@ -4813,7 +4846,7 @@ const handleNativeDrop = async (paths: string[], mouseX: number, mouseY: number)
   
   
   // 2. Adjustment: If you have a sidebar of tracks (e.g., 200px), subtract here.
-  const trackSidebarWidth = 192
+  const trackSidebarWidth = asidetrackwidth + 15 // igual à agulha (movePlayhead)
   const relativeX = mouseX - rect.left - trackSidebarWidth  + scrollLeft;
   //3. Calculating the time using the updated value of PIXELS_PER_SECOND
   // last term is to calibrate with newzoom
@@ -5848,14 +5881,14 @@ const handleImportFile = async () => {
     if (filePaths.length === 0) return;
 
     // Persist the folder of the first selected file for next time
-    const firstDir = filePaths[0].replace(/[\/][^\/]+$/, '');
+    const firstDir = filePaths[0].replace(/[\\/][^\\/]+$/, '');
     localStorage.setItem("wannacut_last_import_folder", firstDir);
 
     let imported = 0;
     let skipped = 0;
 
     for (const filePath of filePaths) {
-      const fileName  = filePath.split(/[\/]/).pop() || "File";
+      const fileName  = filePath.split(/[\\/]/).pop() || "File";
       const extension = fileName.split('.').pop()?.toLowerCase() || '';
 
       const isImage = imageExtensions.includes(extension);

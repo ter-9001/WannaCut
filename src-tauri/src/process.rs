@@ -1,7 +1,12 @@
 //! Programas externos (ffmpeg, ffprobe, yt-dlp...).
 
+use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::process::{Child, Command};
+use std::io::Read;
+use std::path::Path;
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::Mutex;
+use std::time::Duration;
 
 /// Não abre uma janela de terminal para o programa.
 #[cfg(windows)]
@@ -95,5 +100,151 @@ pub fn stop_with_app(child: &Child) {
     if job != 0 {
         // SAFETY: os dois handles estão abertos. Se falhar, só perde o encerramento automático.
         unsafe { AssignProcessToJobObject(job as _, child.as_raw_handle() as _) };
+    }
+}
+
+/// Exportações canceladas pelo usuário. Cada exportação tem um id próprio, então
+/// cancelar uma não afeta as outras nem a próxima do mesmo projeto.
+static CANCELLED_EXPORTS: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+pub fn cancel_export(export_id: String) {
+    CANCELLED_EXPORTS.lock().unwrap().insert(export_id);
+}
+
+pub fn is_export_cancelled(export_id: &str) -> bool {
+    CANCELLED_EXPORTS.lock().unwrap().contains(export_id)
+}
+
+/// Roda um ffmpeg da exportação e espera terminar. Se ela for cancelada (ou o app
+/// fechar), o ffmpeg é encerrado na hora.
+pub async fn export_ffmpeg<I, S>(export_id: &str, args: I) -> Result<Output, String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let mut ffmpeg = command("ffmpeg");
+    ffmpeg
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    #[cfg(target_os = "linux")]
+    die_with_app(&mut ffmpeg);
+    let export_id = export_id.to_string();
+    tauri::async_runtime::spawn_blocking(move || run_until_cancelled(&export_id, ffmpeg))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn run_until_cancelled(export_id: &str, mut command: Command) -> Result<Output, String> {
+    if is_export_cancelled(export_id) {
+        return Err("exportação cancelada".into());
+    }
+    let mut child = command.spawn().map_err(|e| e.to_string())?;
+    stop_with_app(&child);
+
+    // Lido em paralelo: com o pipe cheio, o ffmpeg ficaria parado.
+    let mut pipe = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        let mut text = Vec::new();
+        if let Some(pipe) = pipe.as_mut() {
+            let _ = pipe.read_to_end(&mut text);
+        }
+        text
+    });
+
+    loop {
+        if is_export_cancelled(export_id) {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = reader.join();
+            return Err("exportação cancelada".into());
+        }
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            let stderr = reader.join().unwrap_or_default();
+            return Ok(Output { status, stdout: Vec::new(), stderr });
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Grava o arquivo final com um nome temporário, na mesma pasta, e só troca para o nome
+/// escolhido quando fica pronto. Assim, cancelar não deixa um vídeo pela metade nem
+/// estraga um arquivo que já existia. `args` são os do ffmpeg, sem o arquivo de saída.
+pub async fn export_ffmpeg_to_target(
+    export_id: &str,
+    mut args: Vec<String>,
+    target: &Path,
+) -> Result<(), String> {
+    let stem = target.file_stem().unwrap_or_default().to_string_lossy();
+    let extension = target.extension().unwrap_or_default().to_string_lossy();
+    let short_id: String = export_id.chars().take(8).collect();
+    let partial = target.with_file_name(format!("{stem}.{short_id}.part.{extension}"));
+    args.push(partial.to_string_lossy().to_string());
+
+    let result = match export_ffmpeg(export_id, args).await {
+        Ok(output) if !output.status.success() => {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        }
+        Ok(_) if is_export_cancelled(export_id) => Err("exportação cancelada".into()),
+        Ok(_) => std::fs::rename(&partial, target).map_err(|e| e.to_string()),
+        Err(e) => Err(e),
+    };
+    if result.is_err() {
+        let _ = std::fs::remove_file(&partial);
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("wannacut-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn video(seconds: &str) -> Vec<String> {
+        // -re: gera em tempo real, para dar tempo de cancelar no meio.
+        ["-y", "-re", "-f", "lavfi", "-i", "testsrc=s=64x64:r=10", "-t", seconds]
+            .map(String::from)
+            .to_vec()
+    }
+
+    #[test]
+    fn cancel_stops_ffmpeg_and_keeps_the_existing_file() {
+        let dir = folder("cancel");
+        let target = dir.join("video.mp4");
+        std::fs::write(&target, "antigo").unwrap();
+        let started = Instant::now();
+        std::thread::spawn(|| {
+            std::thread::sleep(Duration::from_millis(700));
+            cancel_export("teste-cancelar".into());
+        });
+        let result = tauri::async_runtime::block_on(export_ffmpeg_to_target(
+            "teste-cancelar",
+            video("30"),
+            &target,
+        ));
+        assert!(result.is_err());
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert_eq!(std::fs::read(&target).unwrap(), b"antigo");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn finished_export_replaces_the_target() {
+        let dir = folder("finish");
+        let target = dir.join("video.mp4");
+        std::fs::write(&target, "antigo").unwrap();
+        tauri::async_runtime::block_on(export_ffmpeg_to_target("teste-ok", video("1"), &target))
+            .unwrap();
+        assert!(std::fs::metadata(&target).unwrap().len() > 500);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

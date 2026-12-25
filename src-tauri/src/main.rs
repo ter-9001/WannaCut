@@ -992,16 +992,23 @@ async fn export_video(
     Ok(())
 }
 
+/// Encerra o ffmpeg da exportação. O frontend para de gerar frames por conta própria
+/// e chama `discard_export_files` quando tudo parou.
 #[tauri::command]
-async fn cancel_export(state: State<'_, ExportState>) -> Result<(), String> {
-    let mut lock = state.0.lock().unwrap();
-    if let Some(child) = lock.take() {
-        //  Kill the Tauri Sidecar process
-        child
-            .kill()
-            .map_err(|e| format!("Failed to kill process: {}", e))?;
+async fn cancel_export(export_id: String) {
+    process::cancel_export(export_id);
+}
+
+/// Apaga os arquivos intermediários que uma exportação cancelada deixa no projeto.
+#[tauri::command]
+async fn discard_export_files(project_path: String) {
+    let proj = std::path::Path::new(&project_path);
+    for dir in ["export_segments", "export_frames"] {
+        let _ = std::fs::remove_dir_all(proj.join(dir));
     }
-    Ok(())
+    for file in ["export_video_only.mp4", "export_audio_mix.wav"] {
+        let _ = std::fs::remove_file(proj.join(file));
+    }
 }
 
 fn build_complex_filter(clips: &[Clip]) -> String {
@@ -1585,6 +1592,7 @@ async fn assemble_exported_audio(
     target_path: String,
     codec: String,
     duration: f64,
+    export_id: String,
 ) -> Result<(), String> {
     let project_dir = PathBuf::from(&project_path);
     let source_wav  = project_dir.join("export_audio_mix.wav");
@@ -1615,6 +1623,9 @@ async fn assemble_exported_audio(
     match codec.to_lowercase().as_str() {
         // ── WAV → WAV: simple file copy, no FFmpeg needed ─────────────────
         "wav" => {
+            if process::is_export_cancelled(&export_id) {
+                return Err("exportação cancelada".into());
+            }
             std::fs::copy(&source_wav, &target)
                 .map_err(|e| format!("[assemble_exported_audio] Failed to copy WAV: {e}"))?;
             println!("[assemble_exported_audio] WAV copy done.");
@@ -1622,29 +1633,20 @@ async fn assemble_exported_audio(
 
         // ── WAV → MP3: encode with FFmpeg (libmp3lame) ────────────────────
         "mp3" => {
-            if target.exists() {
-                let _ = std::fs::remove_file(&target);
-            }
-
-            let status = process::command("ffmpeg")
-                .args([
-                    "-y",
-                    "-i", source_wav.to_str().unwrap(),
-                    "-vn",
-                    "-acodec", "libmp3lame",
-                    "-q:a", "2",        // VBR ~190 kbps
-                    // sem -ar: mantém a taxa do WAV, que já é a do projeto
-                    "-ac", "2",
-                    target.to_str().unwrap(),
-                ])
-                .status()
-                .map_err(|e| format!("[assemble_exported_audio] FFmpeg spawn failed: {e}"))?;
-
-            if !status.success() {
-                return Err(format!(
-                    "[assemble_exported_audio] FFmpeg exited with status: {status}"
-                ));
-            }
+            let args = [
+                "-y",
+                "-i", source_wav.to_str().unwrap(),
+                "-vn",
+                "-acodec", "libmp3lame",
+                "-q:a", "2",        // VBR ~190 kbps
+                // sem -ar: mantém a taxa do WAV, que já é a do projeto
+                "-ac", "2",
+            ]
+            .map(String::from)
+            .to_vec();
+            process::export_ffmpeg_to_target(&export_id, args, &target)
+                .await
+                .map_err(|e| format!("[assemble_exported_audio] FFmpeg: {e}"))?;
 
             println!("[assemble_exported_audio] MP3 encode done.");
         }
@@ -2670,7 +2672,6 @@ fn main() {
     /// não precisar decodificar o arquivo inteiro do zero até o ponto de corte.
     #[tauri::command]
     async fn cut_clip_segment(
-        app_handle: tauri::AppHandle,
         project_path: String,
         clip_name: String,
         asset_start: f64,
@@ -2679,6 +2680,7 @@ fn main() {
         height: u32,
         fps: f64, // pode ser 23.976
         seg_index: u32,
+        export_id: String,
     ) -> Result<String, String> {
         let started_at = std::time::Instant::now();
 
@@ -2696,10 +2698,7 @@ fn main() {
         // entregável — não precisa do mesmo crf/preset "de vitrine".
         // "veryfast" já reduz bastante o tempo de encode em troca de um
         // arquivo levemente maior, sem perda perceptível de qualidade no crf 18.
-        let output = app_handle
-            .shell()
-            .command("ffmpeg")
-            .args([
+        let output = process::export_ffmpeg(&export_id, [
                 "-y",
                 "-ss",
                 &format!("{:.6}", asset_start.max(0.0)),
@@ -2724,7 +2723,6 @@ fn main() {
                 "yuv420p",
                 &out_path.to_string_lossy(),
             ])
-            .output()
             .await
             .map_err(|e| format!("FFmpeg (corte de segmento) falhou: {}", e))?;
 
@@ -2751,12 +2749,12 @@ fn main() {
     /// o concat final (concat_export_segments) pode usar `-c copy`.
     #[tauri::command]
     async fn assemble_frames_segment(
-        app_handle: tauri::AppHandle,
         project_path: String,
         seg_index: u32,
         fps: f64, // pode ser 23.976
         width: u32,
         height: u32,
+        export_id: String,
     ) -> Result<String, String> {
         let started_at = std::time::Instant::now();
         let proj = std::path::Path::new(&project_path);
@@ -2770,10 +2768,7 @@ fn main() {
         let out_path = segments_dir.join(format!("seg_{:06}.mp4", seg_index));
         let frame_pattern = frames_dir.join("%06d.png");
 
-        let output = app_handle
-            .shell()
-            .command("ffmpeg")
-            .args([
+        let output = process::export_ffmpeg(&export_id, [
                 "-y",
                 "-framerate",
                 &fps.to_string(),
@@ -2791,7 +2786,6 @@ fn main() {
                 "yuv420p",
                 &out_path.to_string_lossy(),
             ])
-            .output()
             .await
             .map_err(|e| format!("FFmpeg (frames→segmento {}) falhou: {}", seg_index, e))?;
 
@@ -2832,6 +2826,7 @@ fn main() {
         // Mantido por compatibilidade com o chamador (mp4/mkv); o container final
         // já é determinado pela extensão de target_path.
         codec: Option<String>,
+        export_id: String,
     ) -> Result<(), String> {
         let started_at = std::time::Instant::now();
         let _ = codec;
@@ -2858,10 +2853,7 @@ fn main() {
 
         // Passo 1: concatena todos os segmentos com stream copy (mesmo
         // codec/resolução/fps em todos, então não precisa recodificar).
-        let step1 = app_handle
-            .shell()
-            .command("ffmpeg")
-            .args([
+        let step1 = process::export_ffmpeg(&export_id, [
                 "-y",
                 "-f",
                 "concat",
@@ -2873,7 +2865,6 @@ fn main() {
                 "copy",
                 &video_only_path.to_string_lossy(),
             ])
-            .output()
             .await
             .map_err(|e| format!("FFmpeg (concat) falhou: {}", e))?;
 
@@ -2907,22 +2898,9 @@ fn main() {
             final_args.push("copy".into());
         }
 
-        final_args.push(target_path.clone());
-
-        let step2 = app_handle
-            .shell()
-            .command("ffmpeg")
-            .args(final_args)
-            .output()
+        process::export_ffmpeg_to_target(&export_id, final_args, std::path::Path::new(&target_path))
             .await
             .map_err(|e| format!("FFmpeg (mux final) falhou: {}", e))?;
-
-        if !step2.status.success() {
-            return Err(format!(
-                "FFmpeg (mux final) erro: {}",
-                String::from_utf8_lossy(&step2.stderr)
-            ));
-        }
 
         // Limpeza
         let _ = std::fs::remove_dir_all(&segments_dir);
@@ -2975,6 +2953,7 @@ fn main() {
             get_waveform_data,
             export_video,
             cancel_export,
+            discard_export_files,
             move_file,
             copy_file,
             load_project_config,

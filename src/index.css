@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Barras de rolagem escuras. No Windows o padrão é branco. */
+:root {
+  scrollbar-color: #3f3f46 #0f0f0f; /* barra, fundo */
+}
+
 body {
   background-color: #0f0f0f;
   color: white;

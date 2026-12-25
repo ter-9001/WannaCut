@@ -1110,7 +1110,7 @@ const BasicSection = ({ clip, isVideo, isText, isAudio, isImage, activeHex, posX
 const EffectControl = ({ effect, onUpdate }) => {
   const { t } = useTranslation();
 
-  const renderSlider = (label: string, attr: string, min: number, max: number, step: number) => (
+  const renderSlider = (label: string, attr: string, min: number, max: number, step: number, unset = (min + max) / 2) => (
     <div className="mt-3 space-y-1.5">
       <div className="flex justify-between items-center px-1">
         <label className="text-[9px] text-zinc-500 uppercase font-black tracking-widest">{label}</label>
@@ -1123,7 +1123,7 @@ const EffectControl = ({ effect, onUpdate }) => {
         min={min} 
         max={max} 
         step={step}
-        value={effect[attr] ?? (min + max) / 2}
+        value={effect[attr] ?? unset}
         onChange={(e) => onUpdate({ [attr]: parseFloat(e.target.value) })}
         className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-violet-500 hover:accent-violet-400 transition-all"
       />
@@ -1187,9 +1187,9 @@ const EffectControl = ({ effect, onUpdate }) => {
     case 'camera_shake':
       return (
         <>
-          {renderSlider(t('properties.effects_.verticalIntensity'), 'vIntensity', 0, 50, 1)}
-          {renderSlider(t('properties.effects_.horizontalIntensity'), 'hIntensity', 0, 50, 1)}
-          {renderSlider(t('properties.effects_.frequency'), 'frequency', 0, 50, 1)}
+          {renderSlider(t('properties.effects_.verticalIntensity'), 'vIntensity', 0, 50, 1, 0)}
+          {renderSlider(t('properties.effects_.horizontalIntensity'), 'hIntensity', 0, 50, 1, 0)}
+          {renderSlider(t('properties.effects_.frequency'), 'frequency', 0, 50, 1, 0)}
         </>
       );
     case 'chromatic_aberration':
