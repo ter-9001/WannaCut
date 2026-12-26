@@ -139,6 +139,7 @@
     "vocalRemoverDone": "Вокал удалён! Дорожка сохранена в: {{path}}",
     "vocalRemoverFailed": "Не удалось удалить вокал",
     "noProjectLoaded": "Проект не загружен",
+    "exportFailed": "Ошибка экспорта: {{reason}}",
     "downloadFailed": "Ошибка загрузки",
     "projectDeleted": "Проект удалён",
     "projectDeleteError": "Ошибка удаления проекта",

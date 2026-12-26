@@ -139,6 +139,7 @@
     "vocalRemoverDone": "Đã xóa giọng hát! Track đã lưu tại: {{path}}",
     "vocalRemoverFailed": "Xóa giọng hát thất bại",
     "noProjectLoaded": "Không có dự án nào được tải",
+    "exportFailed": "Xuất thất bại: {{reason}}",
     "downloadFailed": "Tải xuống thất bại",
     "projectDeleted": "Dự án đã bị xóa",
     "projectDeleteError": "Lỗi khi xóa dự án",

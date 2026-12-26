@@ -58,6 +58,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use wgpu;
 
 
+mod audio_mix;
 mod process;
 mod proxy;
 mod plans;
@@ -1584,7 +1585,7 @@ async fn get_video_frame(path: String, time_ms: f64) -> Result<String, String> {
 /// JS invoke (renderBridge.tsx):
 ///   invoke("assemble_exported_audio", { projectPath, targetPath, codec, duration })
 ///
-/// `save_export_audio` writes the mix to:
+/// `mix_export_audio` writes the mix to:
 ///   <project_path>/export_audio_mix.wav
 #[command]
 async fn assemble_exported_audio(
@@ -1602,7 +1603,7 @@ async fn assemble_exported_audio(
     if !source_wav.exists() {
         return Err(format!(
             "[assemble_exported_audio] Source WAV not found: {}\n\
-             Make sure renderAudioOffline ran before this command.",
+             Make sure mix_export_audio ran before this command.",
             source_wav.display()
         ));
     }
@@ -2502,24 +2503,6 @@ fn main() {
         Ok(())
     }
 
-    /// Salva o WAV de áudio gerado pelo OfflineAudioContext do frontend.
-    /// O frontend já faz todo o mix, efeitos e volume — o Rust só guarda o arquivo.
-    #[tauri::command]
-    async fn save_export_audio(project_path: String, wav_base64: String) -> Result<(), String> {
-        use base64::{engine::general_purpose, Engine as _};
-
-        let audio_path = std::path::Path::new(&project_path).join("export_audio_mix.wav");
-
-        let b64_data = wav_base64.split(',').last().unwrap_or(&wav_base64);
-        let bytes = general_purpose::STANDARD
-            .decode(b64_data)
-            .map_err(|e| format!("Erro ao decodificar base64 do WAV: {}", e))?;
-
-        std::fs::write(&audio_path, bytes).map_err(|e| format!("Erro ao salvar WAV: {}", e))?;
-
-        Ok(())
-    }
-
     /// Retorna os argumentos de aceleração de hardware para o FFmpeg com base na GPU escolhida.
     /// O nome da GPU vem do wannacut_settings.json (campo `gpu`, escolhido pelo usuário).
     fn get_hwaccel_args(gpu_name: Option<&str>) -> Vec<String> {
@@ -2675,14 +2658,21 @@ fn main() {
         project_path: String,
         clip_name: String,
         asset_start: f64,
-        duration: f64,
+        frames: u32, // exato: sobras de arredondamento atrasariam os próximos trechos
         width: u32,
         height: u32,
         fps: f64, // pode ser 23.976
         seg_index: u32,
         export_id: String,
+        // Quantos cortes rodam juntos, para dividir os núcleos entre eles.
+        parallel_cuts: usize,
+        on_progress: tauri::ipc::Channel<f64>,
     ) -> Result<String, String> {
         let started_at = std::time::Instant::now();
+        let duration = frames as f64 / fps;
+        // O limite existe porque cada thread do x264 guarda quadros na memória.
+        let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let threads = cores.div_ceil(parallel_cuts.max(1)).clamp(2, 6).to_string();
 
         let source_path = std::path::Path::new(&project_path)
             .join("videos")
@@ -2698,23 +2688,30 @@ fn main() {
         // entregável — não precisa do mesmo crf/preset "de vitrine".
         // "veryfast" já reduz bastante o tempo de encode em troca de um
         // arquivo levemente maior, sem perda perceptível de qualidade no crf 18.
-        let output = process::export_ffmpeg(&export_id, [
+        let output = process::export_ffmpeg_with_progress(&export_id, [
                 "-y",
+                "-threads",
+                &threads,
                 "-ss",
                 &format!("{:.6}", asset_start.max(0.0)),
                 "-i",
                 &source_path.to_string_lossy(),
-                "-t",
-                &format!("{:.6}", duration.max(0.0)),
+                "-frames:v",
+                &frames.to_string(),
+                "-filter_threads",
+                "2",
                 "-vf",
-                &format!("scale={}:{}", width, height),
+                // tpad repete o último quadro se o arquivo acabar um pouco antes do clip.
+                &format!("scale={}:{},tpad=stop=-1:stop_mode=clone", width, height),
                 "-r",
                 &fps.to_string(),
                 "-vsync",
                 "cfr",
-                "-an", // áudio é sempre tratado à parte pelo mix offline (renderAudioOffline)
+                "-an", // áudio é sempre tratado à parte pelo mix offline (mix_export_audio)
                 "-c:v",
                 "libx264",
+                "-threads",
+                &threads,
                 "-preset",
                 "veryfast",
                 "-crf",
@@ -2722,7 +2719,9 @@ fn main() {
                 "-pix_fmt",
                 "yuv420p",
                 &out_path.to_string_lossy(),
-            ])
+            ], move |seconds| {
+                let _ = on_progress.send((seconds / duration.max(0.001)).min(1.0));
+            })
             .await
             .map_err(|e| format!("FFmpeg (corte de segmento) falhou: {}", e))?;
 
@@ -2928,7 +2927,7 @@ fn main() {
             proxy::get_effect_proxy,
             save_export_frame,
             save_frame_as_asset,
-            save_export_audio,
+            audio_mix::mix_export_audio,
             assemble_exported_video,
             cut_clip_segment,
             assemble_frames_segment,

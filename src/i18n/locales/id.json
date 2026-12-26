@@ -139,6 +139,7 @@
     "vocalRemoverDone": "Vokal dihapus! Trek disimpan di: {{path}}",
     "vocalRemoverFailed": "Penghapus vokal gagal",
     "noProjectLoaded": "Tidak ada proyek yang dimuat",
+    "exportFailed": "Ekspor gagal: {{reason}}",
     "downloadFailed": "Unduhan gagal",
     "projectDeleted": "Proyek dihapus",
     "projectDeleteError": "Terjadi kesalahan saat menghapus proyek",

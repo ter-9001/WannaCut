@@ -139,6 +139,7 @@
     "vocalRemoverDone": "보컬이 제거되었습니다! 트랙이 다음에 저장되었습니다: {{path}}",
     "vocalRemoverFailed": "보컬 제거 실패",
     "noProjectLoaded": "로드된 프로젝트 없음",
+    "exportFailed": "내보내기 실패: {{reason}}",
     "downloadFailed": "다운로드 실패",
     "projectDeleted": "프로젝트가 삭제되었습니다",
     "projectDeleteError": "프로젝트 삭제 오류",

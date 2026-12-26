@@ -139,6 +139,7 @@
     "vocalRemoverDone": "¡Voz eliminada! Pista guardada en: {{path}}",
     "vocalRemoverFailed": "Error al remover la voz",
     "noProjectLoaded": "No hay ningún proyecto cargado",
+    "exportFailed": "La exportación falló: {{reason}}",
     "downloadFailed": "Error al descargar",
     "projectDeleted": "Proyecto eliminado",
     "projectDeleteError": "Error al eliminar el proyecto",

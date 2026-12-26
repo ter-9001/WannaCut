@@ -139,6 +139,7 @@
     "vocalRemoverDone": "Vocal removido! Faixa salva em: {{path}}",
     "vocalRemoverFailed": "Falha ao remover o vocal",
     "noProjectLoaded": "Nenhum projeto carregado",
+    "exportFailed": "A exportação falhou: {{reason}}",
     "downloadFailed": "Falha no download",
     "projectDeleted": "Projeto excluído",
     "projectDeleteError": "Erro ao excluir o projeto",

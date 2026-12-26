@@ -1745,6 +1745,12 @@ const handleCancelExport = async (targetProjectName?: string) => {
 };
 
 
+// O motivo de um erro do ffmpeg fica no fim da mensagem.
+const notifyExportFailed = (message: string) => {
+  const reason = message.trim().split('\n').pop()!.slice(0, 160);
+  showNotify(t('notify.exportFailed', { reason }), 'error');
+};
+
 // Multi-project export: adds this project to the renderingProjects array
 const startExport = async (format: ExportFormat) => {
 
@@ -1840,6 +1846,7 @@ const startExport = async (format: ExportFormat) => {
       gpuName: wannacutSettings.gpu ?? undefined,
       onError: (msg) => {
         console.error('Export Error:', msg);
+        notifyExportFailed(msg);
         setRenderingProjects(prev => prev.filter(r => r.projectName !== capturedProjectName));
       },
     });
@@ -1856,6 +1863,7 @@ const startExport = async (format: ExportFormat) => {
  
   } catch (error) {
     console.error('Export Error:', error);
+    if (!controller.signal.aborted) notifyExportFailed(String(error));
     if (!controller.signal.aborted) setRenderingProjects(prev => prev.filter(r => r.projectName !== projectName));
   } finally {
     markFinished();

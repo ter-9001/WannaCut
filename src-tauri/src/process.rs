@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::Mutex;
@@ -43,6 +43,15 @@ pub fn background_ffmpeg() -> Command {
     #[cfg(target_os = "linux")]
     die_with_app(&mut command);
     command
+}
+
+/// ffmpeg que é encerrado se o app fechar. No Windows, chamar também `stop_with_app`.
+pub fn app_ffmpeg() -> Command {
+    #[allow(unused_mut)]
+    let mut ffmpeg = command("ffmpeg");
+    #[cfg(target_os = "linux")]
+    die_with_app(&mut ffmpeg);
+    ffmpeg
 }
 
 /// Se o app fechar (ou cair), a conversão para junto. Sem isto o ffmpeg continuava
@@ -122,21 +131,40 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let mut ffmpeg = command("ffmpeg");
-    ffmpeg
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    #[cfg(target_os = "linux")]
-    die_with_app(&mut ffmpeg);
-    let export_id = export_id.to_string();
-    tauri::async_runtime::spawn_blocking(move || run_until_cancelled(&export_id, ffmpeg))
-        .await
-        .map_err(|e| e.to_string())?
+    export_ffmpeg_with_progress(export_id, args, |_| {}).await
 }
 
-fn run_until_cancelled(export_id: &str, mut command: Command) -> Result<Output, String> {
+/// Igual a `export_ffmpeg`, avisando a cada meio segundo quantos segundos de vídeo
+/// já foram gravados.
+pub async fn export_ffmpeg_with_progress<I, S>(
+    export_id: &str,
+    args: I,
+    on_progress: impl Fn(f64) + Send + 'static,
+) -> Result<Output, String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<OsStr>,
+{
+    let mut ffmpeg = app_ffmpeg();
+    ffmpeg
+        .args(["-nostats", "-progress", "pipe:1"])
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let export_id = export_id.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_until_cancelled(&export_id, ffmpeg, on_progress)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn run_until_cancelled(
+    export_id: &str,
+    mut command: Command,
+    on_progress: impl Fn(f64) + Send + 'static,
+) -> Result<Output, String> {
     if is_export_cancelled(export_id) {
         return Err("exportação cancelada".into());
     }
@@ -152,6 +180,18 @@ fn run_until_cancelled(export_id: &str, mut command: Command) -> Result<Output, 
         }
         text
     });
+
+    // Termina sozinho quando o ffmpeg fecha a saída.
+    if let Some(stdout) = child.stdout.take() {
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                let time = line.strip_prefix("out_time_us=").and_then(|t| t.parse::<f64>().ok());
+                if let Some(microseconds) = time {
+                    on_progress((microseconds / 1_000_000.0).max(0.0));
+                }
+            }
+        });
+    }
 
     loop {
         if is_export_cancelled(export_id) {
@@ -234,6 +274,19 @@ mod tests {
         assert_eq!(std::fs::read(&target).unwrap(), b"antigo");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn reports_progress() {
+        let times = std::sync::Arc::new(Mutex::new(Vec::new()));
+        let seen = times.clone();
+        let args = ["-f", "lavfi", "-i", "testsrc=s=64x64:r=10", "-t", "3", "-f", "null", "-"];
+        let done = export_ffmpeg_with_progress("teste-progresso", args, move |t| {
+            seen.lock().unwrap().push(t)
+        });
+        assert!(tauri::async_runtime::block_on(done).unwrap().status.success());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!((times.lock().unwrap().last().unwrap() - 3.0).abs() < 0.2);
     }
 
     #[test]

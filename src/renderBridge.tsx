@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { drawFrame as professionalDrawFrame, renderAudioOffline } from "./Render/Render";
-import { buildExportPlan, ExportSegment } from "./Render/exportPlanner";
+import { buildExportPlan, FramedSegment, segmentFrameTime, snapPlanToFrames } from "./Render/exportPlanner";
 
 /**
  * Roda `worker` sobre `items` com no máximo `limit` execuções concorrentes.
@@ -149,6 +149,15 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     signal.throwIfAborted();
     opts.onProgress?.(percent);
   };
+  // Para os avisos que chegam no meio de uma etapa. Não interrompe nada: se a
+  // exportação foi cancelada, quem para é a própria etapa.
+  let lastReported = 0;
+  const reportProgress = (percent: number) => {
+    const whole = Math.floor(percent);
+    if (signal.aborted || whole <= lastReported) return;
+    lastReported = whole;
+    opts.onProgress?.(whole);
+  };
   // Só chamar quando nada mais da exportação estiver rodando.
   const discardIfCancelled = async () => {
     if (!signal.aborted) return;
@@ -195,7 +204,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         duration,
         currentProjectPath,
         getInterpolatedValueWithFades,
-        (p) => onProgress(Math.floor(p * 0.8)),   // 0→80%
+        exportId,
+        (p) => reportProgress(p * 80),   // 0→80%
         projectConfig.sampleRate || undefined,
       );
 
@@ -235,12 +245,12 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   // concatenados em ordem e o áudio (mixado à parte, como sempre) é
   // acoplado por cima.
   //
-  // Progresso: 0%→60% (cortes + frames complexos) → 80% (mix de áudio)
+  // Progresso: 0%→90% (cortes + frames complexos) → 95% (mix de áudio)
   //            → 100% (concat + mux final)
   // =========================================================================
   const drawFrame = await getDrawFrameFunction();
 
-  const plan = buildExportPlan(clips, timelineTransitions, W, H, duration);
+  const plan = snapPlanToFrames(buildExportPlan(clips, timelineTransitions, W, H, duration), fps);
   const simpleCount  = plan.filter(s => s.kind === 'simple').length;
   const complexCount = plan.filter(s => s.kind === 'complex').length;
   console.log(
@@ -301,28 +311,24 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     exportScene.background = new THREE.Color((projectConfig as any).backgroundColor);
   }
 
-  // Peso heurístico de progresso: um corte direto (ffmpeg -ss/-t) é MUITO
-  // mais rápido que renderizar frames, mas ainda gasta um tempo não-zero
-  // (spawn do processo, seek, encode). Usamos "peso de N frames" só pra dar
-  // uma barra de progresso monotônica e razoável — não precisa ser exata.
-  const SIMPLE_SEGMENT_WEIGHT_FRAMES = 4;
-  const totalComplexFrames = plan
-    .filter((s): s is Extract<ExportSegment, { kind: 'complex' }> => s.kind === 'complex')
-    .reduce((sum, s) => sum + Math.max(1, Math.round((s.tEnd - s.tStart) * fps)), 0);
-  const totalSimpleSegments = plan.filter(s => s.kind === 'simple').length;
-  const totalWorkUnits = Math.max(
-    1,
-    totalComplexFrames + totalSimpleSegments * SIMPLE_SEGMENT_WEIGHT_FRAMES,
-  );
-  let workUnitsDone = 0;
-  const bumpProgress = () => onProgress(Math.min(60, Math.floor((workUnitsDone / totalWorkUnits) * 60)));
+  // Progresso medido em frames prontos. Num corte direto o ffmpeg faz um frame umas
+  // 10x mais rápido do que o Three.js renderiza um, então eles pesam menos.
+  const CUT_FRAME_WEIGHT = 0.1;
+  const segmentWeight = (s: FramedSegment) => s.frameCount * (s.kind === 'simple' ? CUT_FRAME_WEIGHT : 1);
+  const totalWork = plan.reduce((sum, s) => sum + segmentWeight(s), 0);
+  const segmentRatio = plan.map(() => 0); // quanto de cada segmento está pronto, 0→1
+  const setSegmentRatio = (idx: number, ratio: number) => {
+    segmentRatio[idx] = Math.max(segmentRatio[idx], ratio);
+    const done = plan.reduce((sum, s, i) => sum + segmentWeight(s) * segmentRatio[i], 0);
+    reportProgress((done / totalWork) * 90);
+  };
 
   const segmentFiles: string[] = plan.map((_, idx) => `seg_${String(idx).padStart(6, '0')}.mp4`);
 
-  // Concorrência dos cortes simples: um a menos que o número de núcleos
-  // disponíveis (deixa um núcleo livre pra UI/render), com um teto razoável
-  // pra não estourar limite de processos/handles de arquivo abertos.
-  const cutConcurrency = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  // Cada corte guarda dezenas de quadros na memória. Com 6 ffmpeg usando todos os
+  // núcleos eram ~800 MB por corte em 1080p (~4,8 GB no total). Com poucos cortes e
+  // threads limitadas a CPU continua cheia, com cerca de 1 GB.
+  const cutConcurrency = W * H > 1920 * 1080 * 1.5 ? 2 : 3;
   console.log(`[Export] ${simpleCount} corte(s) simples, ${complexCount} segmento(s) complexo(s), concorrência=${cutConcurrency}`);
 
   let cutsPromise: Promise<void> = Promise.resolve();
@@ -334,36 +340,39 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     // Three.js, não CPU/ffmpeg), então os dois rodam ao mesmo tempo.
     const simpleEntries = plan
       .map((seg, idx) => ({ seg, idx }))
-      .filter((e): e is { seg: Extract<ExportSegment, { kind: 'simple' }>; idx: number } => e.seg.kind === 'simple');
+      .filter((e): e is { seg: Extract<FramedSegment, { kind: 'simple' }>; idx: number } => e.seg.kind === 'simple');
 
     cutsPromise = runWithConcurrency(simpleEntries, cutConcurrency, async ({ seg, idx }) => {
       signal.throwIfAborted();
-      const assetStart = (seg.tStart - seg.clip.start) + (seg.clip.beginmoment || 0);
-      const segDuration = seg.tEnd - seg.tStart;
+      const assetStart = (segmentFrameTime(seg, 0, fps) - seg.clip.start) + (seg.clip.beginmoment || 0);
+
+      const cutProgress = new Channel<number>();
+      cutProgress.onmessage = (ratio) => setSegmentRatio(idx, ratio);
 
       const cutStartedAt = performance.now();
       await invoke("cut_clip_segment", {
         projectPath: currentProjectPath,
         clipName:    seg.clip.name,
         assetStart:  Math.max(0, assetStart),
-        duration:    Math.max(0, segDuration),
+        frames:      seg.frameCount,
         width:  W, height: H, fps,
         segIndex: idx,
         exportId,
+        parallelCuts: cutConcurrency,
+        onProgress: cutProgress,
       });
       console.log(
         `[Export] segmento ${idx}: corte de "${seg.clip.name}" ` +
-        `(${segDuration.toFixed(2)}s) levou ${((performance.now() - cutStartedAt) / 1000).toFixed(2)}s`,
+        `(${seg.frameCount} frames) levou ${((performance.now() - cutStartedAt) / 1000).toFixed(2)}s`,
       );
 
-      workUnitsDone += SIMPLE_SEGMENT_WEIGHT_FRAMES;
-      bumpProgress();
+      setSegmentRatio(idx, 1);
     });
     // O erro é tratado no await lá embaixo; isto só evita o aviso de "unhandled rejection"
     // se um corte falhar enquanto os frames ainda estão sendo renderizados.
     cutsPromise.catch(() => {});
 
-    // ── Fase B1 (0%→60%): segmentos complexos, sequenciais (frame a frame) ─
+    // ── Fase B1 (0%→90%): segmentos complexos, sequenciais (frame a frame) ─
     // Rodam em paralelo com cutsPromise acima — não competem por recurso
     // (um é CPU/ffmpeg, o outro é GPU/Three.js + IPC de PNG).
     for (let segIdx = 0; segIdx < plan.length; segIdx++) {
@@ -371,11 +380,11 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       if (seg.kind !== 'complex') continue;
 
       const segFrameDir = `export_frames/seg_${String(segIdx).padStart(6, '0')}`;
-      const segFrameCount = Math.max(1, Math.round((seg.tEnd - seg.tStart) * fps));
+      const segFrameCount = seg.frameCount;
 
       for (let f = 0; f < segFrameCount; f++) {
         signal.throwIfAborted();
-        const t = seg.tStart + f / fps;
+        const t = segmentFrameTime(seg, f, fps);
 
         offscreenRenderer.setRenderTarget(renderTarget);
 
@@ -411,8 +420,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
           segmentDir:  segFrameDir,
         });
 
-        workUnitsDone++;
-        bumpProgress();
+        setSegmentRatio(segIdx, (f + 1) / segFrameCount);
       }
 
       const assembleStartedAt = performance.now();
@@ -432,23 +440,24 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     await cutsPromise;
     console.log(`[Export] espera final pelos cortes simples: ${((performance.now() - cutsStartedWaitAt) / 1000).toFixed(2)}s`);
 
-    onProgress(60);
+    onProgress(90);
 
-    // ── Fase B2 (60%→80%): mix de áudio offline ───────────────────────────
+    // ── Fase B2 (90%→95%): mix de áudio offline ───────────────────────────
     const audioStartedAt = performance.now();
     await renderAudioOffline(
       audioClips,
       duration,
       currentProjectPath,
       getInterpolatedValueWithFades,
-      (p) => onProgress(60 + Math.floor(p * 0.2)),
+      exportId,
+      (p) => reportProgress(90 + p * 5),
       projectConfig.sampleRate || undefined,
     );
     console.log(`[Export] mix de áudio levou ${((performance.now() - audioStartedAt) / 1000).toFixed(2)}s`);
 
-    onProgress(80);
+    onProgress(95);
 
-    // ── Fase B3 (80%→100%): Rust concatena os segmentos + acopla o áudio ──
+    // ── Fase B3 (95%→100%): Rust concatena os segmentos + acopla o áudio ──
     const concatStartedAt = performance.now();
     await invoke("concat_export_segments", {
       projectPath: currentProjectPath,

@@ -142,6 +142,7 @@
     "vocalRemoverDone": "Vocals removed! Track saved to: {{path}}",
     "vocalRemoverFailed": "Vocal remover failed",
     "noProjectLoaded": "No project loaded",
+    "exportFailed": "Export failed: {{reason}}",
     "downloadFailed": "Download failed",
     "projectDeleted": "Project deleted",
     "projectDeleteError": "Error deleting project",

@@ -139,6 +139,7 @@
     "vocalRemoverDone": "人聲已移除！軌道已儲存至：{{path}}",
     "vocalRemoverFailed": "人聲移除失敗",
     "noProjectLoaded": "沒有載入專案",
+    "exportFailed": "匯出失敗：{{reason}}",
     "downloadFailed": "下載失敗",
     "projectDeleted": "專案已刪除",
     "projectDeleteError": "刪除專案時發生錯誤",

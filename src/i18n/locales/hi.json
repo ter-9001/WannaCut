@@ -139,6 +139,7 @@
     "vocalRemoverDone": "वोकल्स हटाए गए! ट्रैक यहां सहेजा गया: {{path}}",
     "vocalRemoverFailed": "वोकल रिमूवर विफल हुआ",
     "noProjectLoaded": "कोई प्रोजेक्ट लोड नहीं हुआ",
+    "exportFailed": "एक्सपोर्ट विफल रहा: {{reason}}",
     "downloadFailed": "डाउनलोड विफल हुआ",
     "projectDeleted": "प्रोजेक्ट हटाया गया",
     "projectDeleteError": "प्रोजेक्ट हटाने में त्रुटि",

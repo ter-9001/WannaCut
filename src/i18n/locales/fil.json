@@ -139,6 +139,7 @@
     "vocalRemoverDone": "Naalis ang vocals! Na-save ang track sa: {{path}}",
     "vocalRemoverFailed": "Nabigo ang vocal remover",
     "noProjectLoaded": "Walang na-load na proyekto",
+    "exportFailed": "Nabigo ang pag-export: {{reason}}",
     "downloadFailed": "Nabigo ang pag-download",
     "projectDeleted": "Nabura ang proyekto",
     "projectDeleteError": "Error sa pagbura ng proyekto",
