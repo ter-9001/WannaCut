@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2026  Gabriel Martins Nunes
- * Licensed under the GNU General Public License v3.
+ * Licensed under the GNU Affero General Public License v3.
  */
 
 import { motion, AnimatePresence } from 'framer-motion';

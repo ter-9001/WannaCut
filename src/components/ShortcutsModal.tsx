@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2026  Gabriel Martins Nunes
- * GNU General Public License v3 — see <https://www.gnu.org/licenses/>
+ * GNU Affero General Public License v3 — see <https://www.gnu.org/licenses/>
  */
 
 import { useState, useEffect } from 'react';
