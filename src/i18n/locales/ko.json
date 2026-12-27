@@ -113,6 +113,13 @@
     "cancel": "취소",
     "delete": "삭제"
   },
+  "deleteAsset": {
+    "title": "확실합니까?",
+    "selected": "선택한 에셋: {{total}}",
+    "description": "파일이 프로젝트에서 영구적으로 삭제되고 해당 클립이 타임라인에서 제거됩니다. 이 작업은 되돌릴 수 없습니다.",
+    "cancel": "취소",
+    "delete": "삭제"
+  },
   "export": {
     "formatQuality": "형식 및 품질",
     "video": "비디오",

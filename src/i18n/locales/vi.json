@@ -113,6 +113,13 @@
     "cancel": "Hủy",
     "delete": "Xóa"
   },
+  "deleteAsset": {
+    "title": "Bạn có chắc không?",
+    "selected": "Tài nguyên đã chọn: {{total}}",
+    "description": "Tệp sẽ bị xóa vĩnh viễn khỏi dự án và các clip của nó sẽ bị gỡ khỏi dòng thời gian. Không thể hoàn tác.",
+    "cancel": "Hủy",
+    "delete": "Xóa"
+  },
   "export": {
     "formatQuality": "Định dạng & Chất lượng",
     "video": "Video",

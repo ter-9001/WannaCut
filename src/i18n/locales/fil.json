@@ -113,6 +113,13 @@
     "cancel": "Kanselahin",
     "delete": "Burahin"
   },
+  "deleteAsset": {
+    "title": "Sigurado ka ba?",
+    "selected": "Mga napiling asset: {{total}}",
+    "description": "Permanenteng buburahin ang file sa proyekto at aalisin ang mga clip nito sa timeline. Hindi na ito maibabalik.",
+    "cancel": "Kanselahin",
+    "delete": "Burahin"
+  },
   "export": {
     "formatQuality": "Format at Kalidad",
     "video": "Video",

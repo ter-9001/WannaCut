@@ -113,6 +113,13 @@
     "cancel": "取消",
     "delete": "删除"
   },
+  "deleteAsset": {
+    "title": "您确定吗？",
+    "selected": "已选素材：{{total}}",
+    "description": "文件将从项目中永久删除，其片段也会从时间线中移除。此操作无法撤销。",
+    "cancel": "取消",
+    "delete": "删除"
+  },
   "export": {
     "formatQuality": "格式和质量",
     "video": "视频",

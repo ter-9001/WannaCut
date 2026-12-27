@@ -113,6 +113,13 @@
     "cancel": "Batal",
     "delete": "Hapus"
   },
+  "deleteAsset": {
+    "title": "Anda yakin?",
+    "selected": "Aset dipilih: {{total}}",
+    "description": "File akan dihapus permanen dari proyek dan klipnya dihapus dari timeline. Tindakan ini tidak dapat dibatalkan.",
+    "cancel": "Batal",
+    "delete": "Hapus"
+  },
   "export": {
     "formatQuality": "Format & Kualitas",
     "video": "Video",

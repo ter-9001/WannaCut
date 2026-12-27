@@ -113,6 +113,13 @@
     "cancel": "Cancelar",
     "delete": "Excluir"
   },
+  "deleteAsset": {
+    "title": "Tem certeza?",
+    "selected": "Recursos selecionados: {{total}}",
+    "description": "O arquivo será excluído do projeto permanentemente e seus clipes serão removidos da linha do tempo. Não é possível desfazer.",
+    "cancel": "Cancelar",
+    "delete": "Excluir"
+  },
   "export": {
     "formatQuality": "Formato e Qualidade",
     "video": "Vídeo",

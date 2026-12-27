@@ -1269,6 +1269,7 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
   // Change from null to empty arrays
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
+  const [isAssetDeleteConfirmOpen, setIsAssetDeleteConfirmOpen] = useState(false);
 
 
 
@@ -3652,7 +3653,13 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
       }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        handleDeleteEverything();
+        // Deleting an asset also removes its file from disk, which undo can't restore,
+        // so ask first (the dialog lives in ItensAside)
+        if (selectedAssets.length > 0) {
+          setIsAssetDeleteConfirmOpen(true);
+        } else {
+          handleDeleteEverything();
+        }
       }
 
       if (matchShortcut(e, 'export')) {
@@ -6864,6 +6871,12 @@ return (
             filteredAssets={filteredAssets}
             selectedAssets={selectedAssets}
             toggleAssetSelection={toggleAssetSelection}
+            isDeleteConfirmOpen={isAssetDeleteConfirmOpen}
+            onConfirmDelete={() => {
+              setIsAssetDeleteConfirmOpen(false);
+              handleDeleteEverything();
+            }}
+            onCancelDelete={() => setIsAssetDeleteConfirmOpen(false)}
             setSourceAsset={setSourceAsset}
             setInPoint={setInPoint}
             setOutPoint={setOutPoint}

@@ -116,6 +116,13 @@
     "cancel": "Cancel",
     "delete": "Delete"
   },
+  "deleteAsset": {
+    "title": "Are you sure?",
+    "selected": "Selected assets: {{total}}",
+    "description": "The file will be permanently deleted from the project and its clips removed from the timeline. This can't be undone.",
+    "cancel": "Cancel",
+    "delete": "Delete"
+  },
   "export": {
     "formatQuality": "Format & Quality",
     "video": "Video",

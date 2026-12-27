@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Clip } from '../App';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +29,7 @@ import {
   ExternalLink,
   ChevronRight,
   ScanSearch,
+  Trash2,
 } from 'lucide-react';
 import { label } from 'framer-motion/client';
 
@@ -141,6 +143,9 @@ interface ItensAsideProps {
   filteredAssets: any[];
   selectedAssets: any[];
   toggleAssetSelection: (asset: any, isMulti: boolean) => void;
+  isDeleteConfirmOpen: boolean;
+  onConfirmDelete: () => void;
+  onCancelDelete: () => void;
   setSourceAsset: (asset: any) => void;
   setInPoint: (val: number) => void;
   setOutPoint: (val: number) => void;
@@ -305,6 +310,77 @@ const AssetNameEditor = ({
   );
 };
 
+// ── Delete Assets Confirmation ───────────────────────────────
+const DeleteAssetsDialog = ({
+  assets,
+  onConfirm,
+  onCancel,
+}: {
+  assets: any[];
+  onConfirm: () => void;
+  onCancel: () => void;
+}) => {
+  const { t } = useTranslation();
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+
+  // While open, Escape cancels and no key reaches the editor shortcuts.
+  // Enter/Space/Tab still work natively on the focused button.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancelRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-black/90 z-[400] flex items-center justify-center p-4 backdrop-blur-md"
+      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+    >
+      <motion.div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-assets-title"
+        aria-describedby="delete-assets-description"
+        initial={{ scale: 0.9 }}
+        animate={{ scale: 1 }}
+        exit={{ scale: 0.9 }}
+        className="bg-[#121212] border border-red-900/30 p-8 rounded-3xl w-full max-w-sm text-center"
+      >
+        <div className="w-16 h-16 bg-red-600/10 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <Trash2 size={28} />
+        </div>
+        <h2 id="delete-assets-title" className="text-xl font-black text-white mb-2 uppercase italic tracking-tighter">
+          {t('deleteAsset.title')}
+        </h2>
+        <p className="text-zinc-300 text-xs font-bold mb-2 break-words">
+          {assets.length === 1 ? assets[0].name : t('deleteAsset.selected', { total: assets.length })}
+        </p>
+        <p id="delete-assets-description" className="text-zinc-500 text-xs mb-8">
+          {t('deleteAsset.description')}
+        </p>
+        <div className="flex gap-3">
+          <button autoFocus onClick={onCancel} className="flex-1 py-3 rounded-xl text-[10px] font-black text-zinc-500 hover:text-white uppercase tracking-widest">
+            {t('deleteAsset.cancel')}
+          </button>
+          <button onClick={onConfirm} className="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-black text-xs text-white uppercase">
+            {t('deleteAsset.delete')}
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};
+
 export const ItensAside = ({
   sidebarWidth,
   typeofclip,
@@ -315,6 +391,9 @@ export const ItensAside = ({
   filteredAssets,
   selectedAssets,
   toggleAssetSelection,
+  isDeleteConfirmOpen,
+  onConfirmDelete,
+  onCancelDelete,
   setSourceAsset,
   setInPoint,
   setOutPoint,
@@ -2139,6 +2218,19 @@ export const ItensAside = ({
         
         
       </div>
+      {/* Portal: the sidebar clips its content, the dialog covers the whole window */}
+      {createPortal(
+        <AnimatePresence>
+          {isDeleteConfirmOpen && selectedAssets.length > 0 && (
+            <DeleteAssetsDialog
+              assets={selectedAssets}
+              onConfirm={onConfirmDelete}
+              onCancel={onCancelDelete}
+            />
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </aside>
   );
 };
