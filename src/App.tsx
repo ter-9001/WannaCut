@@ -76,7 +76,7 @@ import {
   
 } from 'lucide-react';
 
-import Waveform from "@/components/Waveform";
+import Waveform, { SourceWaveform } from "@/components/Waveform";
 import Notifications, { NotificationsRef } from './components/Notification';
 import { getDrawFrameFunction, exportVideo, RenderEngineContext } from './renderBridge';
 import { SettingsModal } from './components/SettingsModal';
@@ -210,6 +210,29 @@ activeKeyframeView?:
   | null;
 
 }
+
+// Devolve uma cópia de `clip` com os efeitos, keyframes e fades de `copied`.
+// O que é colado substitui o que tem o mesmo nome; o resto do clipe é preservado.
+// Os valores são clonados para que os clipes não compartilhem os mesmos objetos.
+const applyCopiedEffects = (clip: Clip, copied: any): Clip => {
+  const updated: Clip = { ...clip };
+
+  if (copied.effects) {
+    const copiedNames = new Set(copied.effects.map((e: any) => e.name));
+    const keptEffects = (clip.effects || []).filter((e: any) => !copiedNames.has(e.name));
+    updated.effects = [...keptEffects, ...structuredClone(copied.effects)];
+  }
+
+  if (copied.keyframes) {
+    updated.keyframes = { ...clip.keyframes, ...structuredClone(copied.keyframes) };
+  }
+
+  for (const fade of ['fadein', 'fadeout', 'fadeinAudio', 'fadeoutAudio'] as const) {
+    if (copied[fade] !== undefined) updated[fade] = copied[fade];
+  }
+
+  return updated;
+};
 
 interface ProjectFileData {
   projectName: string;
@@ -639,164 +662,40 @@ const [copiedEffects, setcopiedEffects ] = useState<any>({});
 const [timelineTransitions, setTimelineTransitions] = useState<TimelineTransition[]>([]);
 const timelineTransitionsRef = useRef<TimelineTransition[]>([]);
 
-const pasteEffects = (target_clip:Clip) => 
-{
+// Todos os clipes selecionados quando o clipe clicado faz parte da seleção;
+// se ele estiver fora dela, só ele.
+const getPasteTargetIds = (target_clip: Clip) =>
+  selectedClipIds.includes(target_clip.id) ? selectedClipIds : [target_clip.id];
 
-    // 1. Efeitos (array de objetos) — se o clipe alvo já tiver um efeito com
-    // o mesmo `name` do que está sendo colado, apaga o antigo primeiro e
-    // só então coloca o novo no lugar. Os demais efeitos atuais (que não
-    // colidem) são preservados.
-    if (copiedEffects.effects) {
-      const existingEffects = target_clip.effects ? target_clip.effects : [];
-      const copiedNames = new Set(copiedEffects.effects.map((e: any) => e.name));
-      const keptEffects = existingEffects.filter((e: any) => !copiedNames.has(e.name));
-      target_clip.effects = [...keptEffects, ...copiedEffects.effects];
-    }
-
-    // 2. Keyframes (propriedades) — cada propriedade colada (volume, opacity,
-    // speed, rotation3d, position, zoom, mask.*) apaga a keyframe antiga da
-    // mesma propriedade e coloca a nova no lugar. Propriedades não coladas
-    // são preservadas.
-    if (copiedEffects.keyframes) {
-      const existingKeyframes = target_clip.keyframes ? { ...target_clip.keyframes } : {};
-      for (const key of Object.keys(copiedEffects.keyframes)) {
-        // apaga a antiga (se existir) antes de colocar a nova
-        delete (existingKeyframes as any)[key];
-        (existingKeyframes as any)[key] = copiedEffects.keyframes[key];
-      }
-      target_clip.keyframes = existingKeyframes;
-    }
-
-    // 3. Fade in/out (vídeo e imagem) — apaga o valor antigo e coloca o novo.
-    if (copiedEffects.fadein !== undefined) {
-      delete target_clip.fadein;
-      target_clip.fadein = copiedEffects.fadein;
-    }
-
-    if (copiedEffects.fadeout !== undefined) {
-      delete target_clip.fadeout;
-      target_clip.fadeout = copiedEffects.fadeout;
-    }
-
-    // 4. Fade in/out de áudio — apaga o valor antigo e coloca o novo.
-    if (copiedEffects.fadeinAudio !== undefined) {
-      delete target_clip.fadeinAudio;
-      target_clip.fadeinAudio = copiedEffects.fadeinAudio;
-    }
-
-    if (copiedEffects.fadeoutAudio !== undefined) {
-      delete target_clip.fadeoutAudio;
-      target_clip.fadeoutAudio = copiedEffects.fadeoutAudio;
-    }
-
-
-
-    setClips( prev => prev.map( c => c.id == target_clip.id ? target_clip : c ))
-
-
-
-
-}
+const pasteEffects = (target_clip: Clip) => {
+  const targetIds = getPasteTargetIds(target_clip);
+  setClips(prev => prev.map(c => targetIds.includes(c.id) ? applyCopiedEffects(c, copiedEffects) : c));
+};
 
 
 const pasteEffectsTrack = (target_track: number) => {
-  setClips((prevClips) =>
-    prevClips.map((clip) => {
-      // Verifica se o clipe pertence à track alvo
-      if (clip.trackId !== target_track) {
-        return clip;
-      }
-
-      // Cria uma cópia do clipe para mutar com segurança
-      const updatedClip = { ...clip };
-
-      // 1. Efeitos (array de objetos) — se o clipe já tiver um efeito com o
-      // mesmo `name` do que está sendo colado, apaga o antigo primeiro e só
-      // então coloca o novo. Os demais efeitos atuais são preservados.
-      if (copiedEffects.effects) {
-        const existingEffects = updatedClip.effects || [];
-        const copiedNames = new Set(copiedEffects.effects.map((e: any) => e.name));
-        const keptEffects = existingEffects.filter((e: any) => !copiedNames.has(e.name));
-        updatedClip.effects = [...keptEffects, ...copiedEffects.effects];
-      }
-
-      // 2. Keyframes (propriedades) — cada propriedade colada apaga a
-      // keyframe antiga da mesma propriedade e coloca a nova no lugar.
-      // Propriedades não coladas são preservadas.
-      if (copiedEffects.keyframes) {
-        const existingKeyframes = updatedClip.keyframes ? { ...updatedClip.keyframes } : {};
-        for (const key of Object.keys(copiedEffects.keyframes)) {
-          delete (existingKeyframes as any)[key];
-          (existingKeyframes as any)[key] = copiedEffects.keyframes[key];
-        }
-        updatedClip.keyframes = existingKeyframes;
-      }
-
-      // 3. Fade in/out (vídeo e imagem) — apaga o valor antigo e coloca o novo.
-      if (copiedEffects.fadein !== undefined) {
-        delete updatedClip.fadein;
-        updatedClip.fadein = copiedEffects.fadein;
-      }
-
-      if (copiedEffects.fadeout !== undefined) {
-        delete updatedClip.fadeout;
-        updatedClip.fadeout = copiedEffects.fadeout;
-      }
-
-      // 4. Fade in/out de áudio — apaga o valor antigo e coloca o novo.
-      if (copiedEffects.fadeinAudio !== undefined) {
-        delete updatedClip.fadeinAudio;
-        updatedClip.fadeinAudio = copiedEffects.fadeinAudio;
-      }
-
-      if (copiedEffects.fadeoutAudio !== undefined) {
-        delete updatedClip.fadeoutAudio;
-        updatedClip.fadeoutAudio = copiedEffects.fadeoutAudio;
-      }
-
-      return updatedClip;
-    })
-  );
+  setClips(prev => prev.map(c => c.trackId === target_track ? applyCopiedEffects(c, copiedEffects) : c));
 };
 
 //PART TO COPY AND PASTE MAPS
 
 const [copiedMask, setcopiedMask ] = useState<any>({});
 
-const pasteMask = (target_clip:Clip) => 
-{
+// Clona a máscara para que os clipes não compartilhem o mesmo objeto.
+// Áudio não tem imagem para mascarar, então fica de fora.
+const applyCopiedMask = (clip: Clip): Clip => {
+  const isAudio = assets.find(a => a.name === clip.name)?.type === 'audio';
+  return copiedMask.mask && !isAudio ? { ...clip, mask: structuredClone(copiedMask.mask) } : clip;
+};
 
-
-    if(copiedMask.mask)  
-      target_clip.mask = copiedMask.mask
-
-
-    setClips( prev => prev.map( c => c.id == target_clip.id ? target_clip : c ))
-
-
-
-
-}
+const pasteMask = (target_clip: Clip) => {
+  const targetIds = getPasteTargetIds(target_clip);
+  setClips(prev => prev.map(c => targetIds.includes(c.id) ? applyCopiedMask(c) : c));
+};
 
 
 const pasteMaskTrack = (target_track: number) => {
-  setClips((prevClips) =>
-    prevClips.map((clip) => {
-      // Verifica se o clipe pertence à track alvo
-      if (clip.trackId !== target_track) {
-        return clip;
-      }
-
-      // Cria uma cópia do clipe para mutar com segurança
-      const updatedClip = { ...clip };
-
-      
-      if (copiedMask.mask) updatedClip.mask = copiedMask.mask;
-      
-
-      return updatedClip;
-    })
-  );
+  setClips(prev => prev.map(c => c.trackId === target_track ? applyCopiedMask(c) : c));
 };
 
 
@@ -4337,6 +4236,9 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
 
       const assetType = knowTypeByAssetName(sourceAsset.name);
 
+      // --- AUDIO: a SourceWaveform ocupa o monitor, não há quadro para desenhar ---
+      if (assetType === 'audio') return;
+
       // --- IMAGE: load directly via convertFileSrc, no frame extraction needed ---
       if (assetType === 'image') {
         try {
@@ -4430,7 +4332,7 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
       const video = sourceVideoRef.current;
       sourceVideoFailed2.current = false;
       frame2Pending.current = false;
-      if (video) {
+      if (video && assetType === 'video') {
         video.onerror = () => {
           // Vídeo que o player não abre: some, e o canvas (ffmpeg) assume.
           sourceVideoFailed2.current = true;
@@ -4631,7 +4533,7 @@ const knowTypeByAssetName = (assetName: string, typeTrack: boolean = false) =>
 
 
 const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginmoment: number|null = null, originalduration: number = 10, 
-  typeOriginal: string | null = null, dragData: JSON | null = null) => {
+  typeOriginal: string | null = null, dragData: any = null) => {
     
   
   var meta;
@@ -4656,6 +4558,12 @@ const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginm
 
 
   const dimensions = assets.find( a => a.name === assetName)?.dimensions || null
+
+  // Trecho marcado (in/out) no player do asset, se houver
+  const subclipDuration = dragData?.duration > 0 ? dragData.duration : null;
+
+  // Fora do updater: o StrictMode roda o updater duas vezes e o clipe sairia duplicado
+  const newClipId = crypto.randomUUID();
 
     
     setTracks(  (prev) => 
@@ -4684,11 +4592,11 @@ const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginm
           //console.log('maxduration in new trakc set to ', duration )
           
           const newClip: Clip = {
-            id: crypto.randomUUID(),
+            id: newClipId,
             name: type ==='text' ? 'Text' : assetName,
             start: dropTime,
-            duration: deleteClip ? deleteClip.duration : duration ? duration : 10,
-            originalduration: duration,
+            duration: subclipDuration ?? (deleteClip ? deleteClip.duration : duration ? duration : 10),
+            originalduration: subclipDuration ?? duration,
             color: getRandomColor(),
             trackId: newTrackId,
             maxduration: typeOriginal == 'text' ? 36000 :  duration ? duration : 10,
@@ -4707,9 +4615,7 @@ const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginm
 
 
           setClips(prevClips => {
-            const filtered = deleteClipId !== null 
-              ? prevClips.filter(c => c.id !== deleteClipId) 
-              : prevClips;
+            const filtered = prevClips.filter(c => c.id !== deleteClipId && c.id !== newClipId);
             return [...filtered, newClip];
           });
 
@@ -4745,7 +4651,8 @@ const handleDropOnEmptyArea = (e: React.DragEvent) => {
   // Se houver arquivos físicos sendo arrastados, saímos (outra função cuida disso)
   if (e.dataTransfer.files.length > 0) return;
 
-  const assetName = e.dataTransfer.getData("assetName");
+  // O player do asset manda o nome só no JSON; a sidebar manda em "assetName"
+  const assetName = e.dataTransfer.getData("assetName") || dragData?.name || "";
   
   // Se não tem nome de asset nem dados de drag, não há o que criar
   if (!assetName && !dragData) return;
@@ -4766,6 +4673,7 @@ const handleDropOnEmptyArea = (e: React.DragEvent) => {
   // Determine the type and identify if it's a Font/Text
   const isText = dragData?.type === 'text';
   const whatType = isText ? 'text' : knowTypeByAssetName(assetName, true);
+  if (!whatType) return; // tipo inválido: knowTypeByAssetName já avisou
   
   // Define o nome que será usado (nome da fonte ou nome do asset)
   const finalName = isText ? (dragData?.font || "New Text") : assetName;
@@ -4776,7 +4684,8 @@ const handleDropOnEmptyArea = (e: React.DragEvent) => {
    * Se soltar acima da primeira track ou abaixo da última (respeitando a margem),
    * criamos uma nova track do tipo correto.
    */
-  if (relativeY < -margin || relativeY > totalTracksHeight + margin) {
+  // Sem nenhuma track, qualquer ponto da timeline serve: o drop cria a primeira.
+  if (tracks.length === 0 || relativeY < -margin || relativeY > totalTracksHeight + margin) {
     
     // Chamamos a função de criação de nova track passando o tipo explicitamente
     // Note: Adicionei o parâmetro 'whatType' para que a nova track já nasça com o tipo certo
@@ -5798,7 +5707,7 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
           createClipOnNewTrack(dragData?.font || "Text", dropTime, 0, 10, 'text', dragData);
 
       } else {
-          createClipOnNewTrack(assetName, dropTime, dragData?.beginmoment || 0);
+          createClipOnNewTrack(assetName, dropTime, dragData?.beginmoment || 0, 10, null, dragData);
       }
     }
   } 
@@ -6933,6 +6842,15 @@ return (
             knowTypeByAssetName(sourceAsset.name) === 'video' ? '' : 'hidden'
           }`}
         />
+        {/* Áudio não tem imagem: mostra a waveform no lugar do vídeo. */}
+        {knowTypeByAssetName(sourceAsset.name) === 'audio' && (
+          <SourceWaveform
+            path={`${currentProjectPath}/videos/${sourceAsset.name}`}
+            currentTime={currentTime2}
+            inPoint={inPoint}
+            outPoint={outPoint}
+          />
+        )}
         
         <audio 
           ref={audioRef2}
@@ -7909,6 +7827,9 @@ return (
                       <div 
                         className="fixed z-200 min-w-[200px] bg-zinc-900/95 backdrop-blur-xl border border-white/10 shadow-2xl rounded-lg py-1.5 animate-in fade-in zoom-in duration-100 "
                         style={{ top: adjustedY, left: adjustedX }}
+                        // O menu é desenhado dentro dos clipes: sem isto, clicar nele também
+                        // selecionaria o clipe que está por baixo.
+                        onClick={(e) => e.stopPropagation()}
                       >
                         {/* Opção: Separate/Recover Audio (Apenas Vídeo) */}
 
@@ -7922,14 +7843,14 @@ return (
                           <button 
                               onClick={() => {
                                 
-                                setClips( prev => prev.map(c => (c.id === clip.id) ?  {...c, mute: !(clip.mute)}  : c ))
+                                setClips( prev => prev.map(c => (c.id === contextMenu.clip.id) ?  {...c, mute: !(contextMenu.clip.mute)}  : c ))
                                 setContextMenu(null);
-                                !(clip.mute) ? showNotify(t('timeline.notify.muted'),'success') : showNotify(t('timeline.notify.unmuted'),'success')
+                                !(contextMenu.clip.mute) ? showNotify(t('timeline.notify.muted'),'success') : showNotify(t('timeline.notify.unmuted'),'success')
                               }}
                               className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-violet-600 hover:text-white transition-colors flex items-center gap-3"
                             >
-                              {!(clip.mute) ?  <VolumeOff size={14} className="opacity-70" /> :  <VolumeIcon size={14} className="opacity-70" />}
-                               <span>{!(clip.mute) ? t('timeline.mute') : t('timeline.unmute')}</span>
+                              {!(contextMenu.clip.mute) ?  <VolumeOff size={14} className="opacity-70" /> :  <VolumeIcon size={14} className="opacity-70" />}
+                               <span>{!(contextMenu.clip.mute) ? t('timeline.mute') : t('timeline.unmute')}</span>
                               
                              
                               
@@ -8257,14 +8178,7 @@ return (
                           className="w-full text-left px-3 py-2 text-sm text-red-400 hover:bg-red-600 hover:text-white transition-colors flex items-center gap-3"
                         >
                           <X size={14} className="opacity-70" />
-                          <span 
-                          
-                          onClick={() => {
-                            setClips( prev => prev.filter( c => c !== clip))
-                          }}
-                          
-                          
-                          >{t('timeline.removeClip')}</span>
+                          <span>{t('timeline.removeClip')}</span>
                         </button>
                       </div>
 
