@@ -7718,6 +7718,8 @@ return (
 
             <motion.div 
               key={clip.id} layoutId={clip.id}
+              // Anima só a posição: animar a largura espremia o conteúdo (waveform) ao cortar
+              layout="position"
               onDragOver={(e) => {
                 e.preventDefault(); // Crítico: permite o drop
                 e.stopPropagation();
@@ -8351,17 +8353,6 @@ return (
 
 
 
-              {/* 1. Waveform - Ocupando o fundo proporcionalmente */}
-              {assetTarget?.type === 'audio' && (
-                <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
-                  <Waveform  
-                    clip={clip}
-                    path={`${currentProjectPath}/videos/${clip.name}`} 
-                    color="rgba(255, 255, 255, 0.3)" // Cor clara e semi-transparente sobre o fundo colorido
-                  />
-                </div>
-              )}
-
               {/* Thumbnails (Video/Image) */}
               {thumbs?.start && assetTarget?.type === 'video' && (
                 <img src={thumbs.start} className="absolute left-0 top-0 h-full w-16 object-cover opacity-80 pointer-events-none border-r border-white/10" alt="" />
@@ -8373,11 +8364,29 @@ return (
                 <img src={thumbs.end} className="absolute right-0 top-0 h-full w-16 object-cover opacity-80 pointer-events-none border-l border-white/10" alt="" />
               )}
 
+              {/* 1. Waveform - depois das miniaturas, para não ficar escondida atrás delas.
+                  No vídeo é mais discreta, e some quando o clipe está sem som. */}
+              {(assetTarget?.type === 'audio' || (assetTarget?.type === 'video' && !clip.mute)) && (
+                <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
+                  <Waveform  
+                    clip={clip}
+                    path={assetTarget.type === 'audio'
+                      ? `${currentProjectPath}/videos/${clip.name}`
+                      : `${currentProjectPath}/extracted_audios/${clip.name.split('.').slice(0, -1).join('.')}.mp3`}
+                    color={assetTarget.type === 'audio' ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.5)'}
+                    pixelsPerSecond={pixelsPerSecond}
+                    mayBeGenerating={assetTarget.type === 'video'}
+                  />
+                </div>
+              )}
+
               {/* 2. Container Central do Título */}
               {/* Justify-start com um padding-left coloca o texto centralizado porém "pendendo" para a esquerda */}
               <div className="relative flex items-center justify-start w-full h-full px-4 overflow-hidden pointer-events-none">
                 <p 
-                  className="text-[9px] font-black text-white uppercase italic leading-none drop-shadow-lg truncate max-w-[80%]"
+                  className={`text-[9px] font-black text-white uppercase italic leading-none drop-shadow-lg truncate max-w-[80%] ${
+                    assetTarget?.type === 'audio' || assetTarget?.type === 'video' ? 'bg-black/60 rounded px-1.5 py-1' : '' // legível sobre a waveform
+                  }`}
                   style={{ marginLeft: assetTarget?.type !== 'video' ? '0' : '64px' }} // Ajusta se houver thumbnail
                 >
                   {clip.name}

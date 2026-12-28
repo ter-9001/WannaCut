@@ -1,5 +1,5 @@
 
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Music } from 'lucide-react';
 import { getAssetTimeAtTimelineTime } from '@/Render/Render';
@@ -54,12 +54,6 @@ function getBarPeaks(peaks: number[], bars: number, indexAt: (bar: number) => nu
   });
 }
 
-/** Picos só do trecho do arquivo que o clip toca (corte, velocidade e reverse). */
-function getClipPeaks({ peaks, peaks_per_second }: WaveformData, clip: any): number[] {
-  return getBarPeaks(peaks, BARS, bar =>
-    (getAssetTimeAtTimelineTime((bar / BARS) * clip.duration, clip) + (clip.beginmoment || 0)) * peaks_per_second);
-}
-
 function drawBars(canvas: HTMLCanvasElement, bars: number[], color: string) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -73,32 +67,131 @@ function drawBars(canvas: HTMLCanvasElement, bars: number[], color: string) {
   });
 }
 
-/** Dados da waveform de um arquivo; `null` enquanto carrega, sem picos se falhar. */
-function useWaveform(path: string): WaveformData | null {
+const RETRY_MS = 3000;
+const MAX_RETRIES = 5;
+
+/**
+ * Dados da waveform de um arquivo; `null` enquanto carrega, sem picos se falhar.
+ * `expectedSeconds`: para arquivos que ainda podem estar sendo gerados (áudio extraído
+ * de um vídeo recém-importado). Se vier menos que isso, lê de novo algumas vezes.
+ */
+function useWaveform(path: string, expectedSeconds = 0): WaveformData | null {
   const [data, setData] = useState<WaveformData | null>(null);
+  const expected = useRef(expectedSeconds);
+  expected.current = expectedSeconds;
+
   useEffect(() => {
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     setData(null);
-    loadWaveform(path)
-      .then(d => { if (!cancelled) setData(d); })
-      .catch(err => {
-        console.error(err);
-        if (!cancelled) setData({ peaks: [], peaks_per_second: 1 });
-      });
-    return () => { cancelled = true; };
+
+    const load = (retries: number) => {
+      const request = loadWaveform(path);
+      request
+        .catch((err): WaveformData => {
+          console.error(err);
+          return { peaks: [], peaks_per_second: 1 };
+        })
+        .then(d => {
+          if (cancelled) return;
+          setData(d);
+          if (retries > 0 && d.peaks.length / d.peaks_per_second < expected.current - 1) {
+            timer = setTimeout(() => {
+              // Só o primeiro clip descarta: os outros aproveitam a leitura nova
+              if (waveformCache.get(path) === request) waveformCache.delete(path);
+              load(retries - 1);
+            }, RETRY_MS);
+          }
+        });
+    };
+    load(MAX_RETRIES);
+
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [path]);
   return data;
 }
 
-const Waveform = memo(({ path, color, clip }: { path: string; color: string; clip: any }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const data = useWaveform(path);
+const BAR_PX = 3; // 2px de barra + 1px de espaço, em qualquer zoom
+const TILE_PX = 4096; // canvas muito largos falham: clips longos usam vários lado a lado
+const CLIP_HEIGHT = 52;
 
-  useEffect(() => {
-    if (canvasRef.current) drawBars(canvasRef.current, data?.peaks.length ? getClipPeaks(data, clip) : [], color);
-  }, [data, color, clip]);
+/** Maior pico de cada arquivo, para gravações baixas também aparecerem. */
+const loudestPeak = new WeakMap<WaveformData, number>();
+function getLoudestPeak(data: WaveformData): number {
+  let loudest = loudestPeak.get(data);
+  if (loudest === undefined) {
+    loudest = data.peaks.reduce((max, peak) => Math.max(max, peak), 0);
+    loudestPeak.set(data, loudest);
+  }
+  return loudest;
+}
 
-  return <canvas ref={canvasRef} className="w-full h-full opacity-100 pointer-events-none " />;
+/**
+ * Barras do trecho que o clip toca (corte, velocidade e reverse), com a posição em px.
+ * Cada barra vale sempre o mesmo tempo e fica presa a um ponto do arquivo: cortar o
+ * clip só esconde barras, as que sobram não mudam de forma nem de lugar.
+ */
+function getClipBars(data: WaveformData, clip: any, pixelsPerSecond: number): { x: number; peak: number }[] {
+  const { peaks, peaks_per_second } = data;
+  const begin = clip.beginmoment || 0;
+  const hasSpeed = clip.keyframes?.speed?.length > 0;
+  const offset = -((begin * pixelsPerSecond) % BAR_PX);
+  const count = Math.ceil((clip.duration * pixelsPerSecond - offset) / BAR_PX);
+  const loudest = getLoudestPeak(data) || 1;
+
+  const values = getBarPeaks(peaks, count, bar => {
+    const time = (offset + bar * BAR_PX) / pixelsPerSecond;
+    // 1e-6: evita que o arredondamento jogue a borda da barra para o pico vizinho
+    return (getAssetTimeAtTimelineTime(hasSpeed ? Math.max(0, time) : time, clip) + begin) * peaks_per_second + 1e-6;
+  });
+  return values.map((peak, i) => ({ x: offset + i * BAR_PX, peak: peak / loudest }));
+}
+
+const Waveform = memo(({ path, color, clip, pixelsPerSecond, mayBeGenerating = false }: {
+  path: string;
+  color: string;
+  clip: any;
+  pixelsPerSecond: number;
+  mayBeGenerating?: boolean;
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const data = useWaveform(path, mayBeGenerating ? (clip.beginmoment || 0) + clip.duration : 0);
+  const width = Math.max(1, Math.ceil(clip.duration * pixelsPerSecond));
+  const tiles = Array.from({ length: Math.ceil(width / TILE_PX) }, (_, i) => ({
+    left: i * TILE_PX,
+    width: Math.min(TILE_PX, width - i * TILE_PX),
+  }));
+
+  // Só o que muda o desenho: arrastar o clip na timeline não redesenha.
+  useLayoutEffect(() => {
+    const bars = data?.peaks.length ? getClipBars(data, clip, pixelsPerSecond) : [];
+    containerRef.current?.querySelectorAll('canvas').forEach((canvas, tile) => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = color;
+      const left = tile * TILE_PX;
+      const first = Math.max(0, Math.floor(left / BAR_PX) - 1);
+      for (let i = first; i < bars.length && bars[i].x < left + canvas.width; i++) {
+        const height = Math.max(1, bars[i].peak * (canvas.height - 4)); // silêncio vira uma linha fina
+        ctx.fillRect(bars[i].x - left, (canvas.height - height) / 2, BAR_PX - 1, height);
+      }
+    });
+  }, [data, color, width, pixelsPerSecond, clip.beginmoment, clip.duration, clip.reverse, clip.keyframes?.speed]);
+
+  return (
+    <div ref={containerRef} className="relative w-full h-full pointer-events-none">
+      {tiles.map(tile => (
+        <canvas
+          key={tile.left}
+          width={tile.width}
+          height={CLIP_HEIGHT}
+          className="absolute top-0 h-full max-w-none"
+          style={{ left: tile.left, width: tile.width }}
+        />
+      ))}
+    </div>
+  );
 });
 
 /** Monitor do asset quando ele é áudio: arquivo inteiro, trecho IN/OUT e agulha. */
