@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { drawFrame as professionalDrawFrame, renderAudioOffline } from "./Render/Render";
-import { buildExportPlan, FramedSegment, segmentFrameTime, snapPlanToFrames } from "./Render/exportPlanner";
+import { buildExportPlan, FramedSegment, segmentFrameTime, snapPlanToFrames, splitComplexSegments } from "./Render/exportPlanner";
 
 /**
  * Roda `worker` sobre `items` com no máximo `limit` execuções concorrentes.
@@ -125,7 +125,7 @@ export interface ExportOptions {
   gpuName?: string | null;
   /** Identifica esta exportação no Rust (ver cancel_export). */
   exportId: string;
-  /** Abortado quando o usuário cancela: a exportação para e apaga os temporários. */
+  /** Abortado quando o usuário cancela. Os trechos prontos ficam para a próxima exportação. */
   signal: AbortSignal;
 }
 
@@ -160,10 +160,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     opts.onProgress?.(whole);
   };
   // Só chamar quando nada mais da exportação estiver rodando.
-  const discardIfCancelled = async () => {
-    if (!signal.aborted) return;
-    await invoke("discard_export_files", { projectPath: currentProjectPath }).catch(console.error);
-  };
+  const discardTemporaryFiles = (keepSegments: boolean) =>
+    invoke("discard_export_files", { projectPath: currentProjectPath, keepSegments }).catch(console.error);
 
   // ── Derived flags ────────────────────────────────────────────────────────
   const isAudioOnly = exportKind === 'audio';            // mp3 / wav
@@ -224,8 +222,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       onProgress(100);
     } catch (err: any) {
       if (!signal.aborted) onError?.(String(err));
+      await discardTemporaryFiles(true);
     }
-    await discardIfCancelled();
     return;
   }
 
@@ -262,7 +260,9 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       throw err;
     });
 
-  const plan = snapPlanToFrames(buildExportPlan(clips, timelineTransitions, W, H, duration), fps);
+  const plan = splitComplexSegments(
+    snapPlanToFrames(buildExportPlan(clips, timelineTransitions, W, H, duration), fps), fps,
+  );
   const simpleCount  = plan.filter(s => s.kind === 'simple').length;
   const complexCount = plan.filter(s => s.kind === 'complex').length;
   console.log(
@@ -345,15 +345,27 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
 
   let cutsPromise: Promise<void> = Promise.resolve();
   let retryOnCpu = false;
+  let interrupted = false;
+  let keepSegments = true;
 
   try {
+    // Trechos prontos de uma exportação que não terminou, se nada mudou desde então.
+    const ready = new Set(await invoke<string[]>("prepare_export_files", {
+      projectPath: currentProjectPath,
+      state: JSON.stringify({ clips, timelineTransitions, projectConfig, fps, encoder }),
+    }));
+    const isReady = (idx: number) => ready.has(segmentFiles[idx]);
+    plan.forEach((_, idx) => { if (isReady(idx)) setSegmentRatio(idx, 1); });
+    console.log(`[Export] ${ready.size} de ${plan.length} trecho(s) reaproveitado(s)`);
+
     // Dispara TODOS os cortes simples em paralelo (limitado por
     // cutConcurrency) — são chamadas ffmpeg independentes entre si, e também
     // independentes do loop de segmentos complexos abaixo (que usa GPU via
     // Three.js, não CPU/ffmpeg), então os dois rodam ao mesmo tempo.
     const simpleEntries = plan
       .map((seg, idx) => ({ seg, idx }))
-      .filter((e): e is { seg: Extract<FramedSegment, { kind: 'simple' }>; idx: number } => e.seg.kind === 'simple');
+      .filter((e): e is { seg: Extract<FramedSegment, { kind: 'simple' }>; idx: number } => e.seg.kind === 'simple')
+      .filter(e => !isReady(e.idx));
 
     cutsPromise = runWithConcurrency(simpleEntries, cutConcurrency, async ({ seg, idx }) => {
       signal.throwIfAborted();
@@ -390,7 +402,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     // (um é CPU/ffmpeg, o outro é GPU/Three.js + IPC de PNG).
     for (let segIdx = 0; segIdx < plan.length; segIdx++) {
       const seg = plan[segIdx];
-      if (seg.kind !== 'complex') continue;
+      if (seg.kind !== 'complex' || isReady(segIdx)) continue;
 
       const segFrameDir = `export_frames/seg_${String(segIdx).padStart(6, '0')}`;
       const segFrameCount = seg.frameCount;
@@ -479,19 +491,24 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       duration,
       codec: exportCodec, // 'mp4' | 'mkv'
       exportId,
+    }).catch((err) => {
+      // Um trecho reaproveitado pode ser o culpado: a próxima refaz todos.
+      if (ready.size > 0 && !signal.aborted) keepSegments = false;
+      throw err;
     });
     console.log(`[Export] concat + mux final levou ${((performance.now() - concatStartedAt) / 1000).toFixed(2)}s`);
 
     onProgress(100);
 
   } catch (err: any) {
+    interrupted = true;
     if (encodingFailed && encoder !== 'cpu' && !signal.aborted) {
       console.warn('[Export] a placa de vídeo falhou, recomeçando pela CPU:', err);
       retryOnCpu = true;
     } else if (!signal.aborted) onError?.(String(err));
   } finally {
     await cutsPromise.catch(() => {});
-    await discardIfCancelled();
+    if (interrupted) await discardTemporaryFiles(keepSegments);
 
     offscreenRenderer.setRenderTarget(null);
     renderTarget.dispose();
@@ -512,7 +529,6 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
 
   // Do zero: trechos de codificadores diferentes não podem ser juntados.
   if (retryOnCpu && !signal.aborted) {
-    await invoke("discard_export_files", { projectPath: currentProjectPath }).catch(console.error);
     await exportVideo({ ...opts, gpuName: 'none' });
   }
 }

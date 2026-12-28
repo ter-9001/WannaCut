@@ -58,6 +58,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
 
 mod audio_mix;
+mod export_files;
 mod gpu;
 mod process;
 mod proxy;
@@ -998,18 +999,6 @@ async fn export_video(
 #[tauri::command]
 async fn cancel_export(export_id: String) {
     process::cancel_export(export_id);
-}
-
-/// Apaga os arquivos intermediários que uma exportação cancelada deixa no projeto.
-#[tauri::command]
-async fn discard_export_files(project_path: String) {
-    let proj = std::path::Path::new(&project_path);
-    for dir in ["export_segments", "export_frames"] {
-        let _ = std::fs::remove_dir_all(proj.join(dir));
-    }
-    for file in ["export_video_only.mp4", "export_audio_mix.wav"] {
-        let _ = std::fs::remove_file(proj.join(file));
-    }
 }
 
 fn build_complex_filter(clips: &[Clip]) -> String {
@@ -2690,7 +2679,7 @@ fn main() {
             threads,
         ]);
         args.extend(encoder.output_args());
-        args.push(out_path.to_string_lossy().to_string());
+        args.push(export_files::partial_segment(&out_path).to_string_lossy().to_string());
 
         let output = process::export_ffmpeg_with_progress(&export_id, args, move |seconds| {
                 let _ = on_progress.send((seconds / duration.max(0.001)).min(1.0));
@@ -2711,6 +2700,7 @@ fn main() {
                 String::from_utf8_lossy(&output.stderr)
             ));
         }
+        export_files::finish_segment(&out_path)?;
 
         Ok(out_path.to_string_lossy().to_string())
     }
@@ -2753,7 +2743,7 @@ fn main() {
             encoder.filters(&format!("scale={width}:{height}")),
         ]);
         args.extend(encoder.output_args());
-        args.push(out_path.to_string_lossy().to_string());
+        args.push(export_files::partial_segment(&out_path).to_string_lossy().to_string());
 
         let output = process::export_ffmpeg(&export_id, args)
             .await
@@ -2766,6 +2756,7 @@ fn main() {
                 String::from_utf8_lossy(&output.stderr)
             ));
         }
+        export_files::finish_segment(&out_path)?;
 
         // Os PNGs deste segmento já foram consumidos — libera espaço em disco.
         let _ = std::fs::remove_dir_all(&frames_dir);
@@ -2923,7 +2914,8 @@ fn main() {
             get_waveform_data,
             export_video,
             cancel_export,
-            discard_export_files,
+            export_files::prepare_export_files,
+            export_files::discard_export_files,
             move_file,
             copy_file,
             load_project_config,
