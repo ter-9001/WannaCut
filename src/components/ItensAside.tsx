@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Clip } from '../App';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -138,9 +138,7 @@ interface ItensAsideProps {
   typeofclip: string | null;
   isResizingSidebar: React.MutableRefObject<boolean>;
   handleImportFile: () => void;
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
-  filteredAssets: any[];
+  assets: any[];
   selectedAssets: any[];
   toggleAssetSelection: (asset: any, isMulti: boolean) => void;
   isDeleteConfirmOpen: boolean;
@@ -386,9 +384,7 @@ export const ItensAside = ({
   typeofclip,
   isResizingSidebar,
   handleImportFile,
-  searchQuery,
-  setSearchQuery,
-  filteredAssets,
+  assets,
   selectedAssets,
   toggleAssetSelection,
   isDeleteConfirmOpen,
@@ -415,6 +411,22 @@ export const ItensAside = ({
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState('Media');
   const [assetTypeFilters, setAssetTypeFilters] = useState<Set<string>>(new Set());
+
+  // A busca fica aqui, e não no App: assim digitar não redesenha a timeline inteira.
+  const [searchQuery, setSearchQuery] = useState('');
+  // Alterna entre duas animações iguais: trocar o nome é o que faz o CSS tocá-la de
+  // novo nos assets que continuam na lista, sem recriar os cartões (e as miniaturas).
+  const [entrance, setEntrance] = useState<'a' | 'b'>('a');
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    setEntrance(prev => (prev === 'a' ? 'b' : 'a'));
+  };
+  const filteredAssets = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    return assets.filter(asset =>
+      asset.name.toLowerCase().includes(query) || asset.type.toLowerCase().includes(query)
+    );
+  }, [assets, searchQuery]);
 
   const toggleAssetTypeFilter = (type: string) => {
     setAssetTypeFilters(prev => {
@@ -974,7 +986,7 @@ export const ItensAside = ({
         type="text"
         placeholder={t('sidebar.searchAssets')}
         value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
+        onChange={(e) => handleSearch(e.target.value)}
         className="h-9 w-full bg-[#161616]/50 backdrop-blur-xl border border-white/5 rounded-2xl py-3 pl-12 pr-12 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-cyan-600/30 focus:bg-[#1a1a1a] transition-all duration-300"
       />
 
@@ -984,7 +996,7 @@ export const ItensAside = ({
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.8 }}
-            onClick={() => setSearchQuery("")}
+            onClick={() => handleSearch("")}
             className="absolute inset-y-0 right-4 flex items-center text-zinc-500 hover:text-white transition-colors"
           >
             <X size={14} />
@@ -1032,12 +1044,10 @@ export const ItensAside = ({
           ? filteredAssets.filter(a => assetTypeFilters.has(a.type))
           : filteredAssets;
         return displayAssets.length > 0 ? (
-        displayAssets.map((asset, index) => (
-          <motion.div
+        displayAssets.map((asset) => (
+          <div
             key={asset.path}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
+            style={{ animation: `asset-in-${entrance} 180ms ease-out` }}
             onClick={(e) => {
               toggleAssetSelection(asset, e.shiftKey || e.ctrlKey);
               setSourceAsset(asset);
@@ -1045,7 +1055,7 @@ export const ItensAside = ({
               setOutPoint(0);
               setCurrentTime2(0);
             }}
-            className={`group relative aspect-video bg-[#1a1a1a] rounded-lg overflow-hidden border transition-all cursor-pointer
+            className={`group relative aspect-video bg-[#1a1a1a] rounded-lg overflow-hidden border transition-colors cursor-pointer
             ${selectedAssets.includes(asset) ? 'bg-cyan-500/10 border-cyan-500' : 'bg-[#151515] border-zinc-800 hover:border-zinc-600'}`}
             draggable="true"
             onDragStart={(e) => handleDragStart(e, null, null, null, asset.name, false, null)}
@@ -1095,7 +1105,7 @@ export const ItensAside = ({
             <div className="absolute bottom-2 left-2 right-10 opacity-0 group-hover:opacity-100 transition-opacity">
               <AssetNameEditor asset={asset} onRename={handleRenameAsset} />
             </div>
-          </motion.div>
+          </div>
         )) ) : (
           <div className="col-span-full py-20 text-center">
             <Search size={32} className="mx-auto text-zinc-800 mb-4" />

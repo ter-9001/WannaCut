@@ -1175,8 +1175,6 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
   //snap function
   const [isSnapEnabled, setIsSnapEnabled] = useState(false);
 
-  //const to search assets
-  const [searchQuery, setSearchQuery] = useState("");
 
 
   /**
@@ -5775,10 +5773,6 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
 };
  
 
-const filteredAssets = assets.filter(asset => 
-  asset.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-  asset.type.toLowerCase().includes(searchQuery.toLowerCase())
-);
 
 
 
@@ -6775,9 +6769,7 @@ return (
             handleDragStartTransition = {handleDragStartTransition}
             isResizingSidebar={isResizingSidebar}
             handleImportFile={handleImportFile}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            filteredAssets={filteredAssets}
+            assets={assets}
             selectedAssets={selectedAssets}
             toggleAssetSelection={toggleAssetSelection}
             isDeleteConfirmOpen={isAssetDeleteConfirmOpen}

@@ -21,3 +21,12 @@ body {
   background-position: 0 0, 0 4px, 4px 4px, 4px 0;
   background-color: #111;
 }
+
+/* Assets da sidebar: entram girados para a esquerda e endireitam.
+   Duas cópias iguais: alternar entre elas reinicia a animação (ver ItensAside). */
+@keyframes asset-in-a {
+  from { opacity: 0; transform: rotate(-6deg); }
+}
+@keyframes asset-in-b {
+  from { opacity: 0; transform: rotate(-6deg); }
+}
