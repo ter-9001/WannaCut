@@ -129,6 +129,10 @@ Just go to the [WannaCut Website](https://wannacut.app) and follow the instructi
 
 ## 🗺️ Roadmap (Upcoming Features)
 
+-   [ ] **GPU Rendering (0.5.0):** Export videos faster using your graphics card, with automatic fallback to the processor. On Linux, the chosen card also draws the interface and the preview.
+
+-   [ ] **17 New Languages (0.5.0):** Bengali, Telugu, Marathi, Tamil, Gujarati, Urdu, French, German, Italian, Dutch, Romanian, Hungarian, Ukrainian, Breton, Occitan, Alsatian and Corsican, for a total of 29.
+
 -   [ ] **More Effects:** A larger library of video and audio effects to give your edits more style.
 
 -   [ ] **Audio Equalizer:** Adjust bass, mids and treble of each clip to make voices clearer and music sound better.

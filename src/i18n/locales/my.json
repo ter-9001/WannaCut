@@ -324,7 +324,7 @@
     "audioEffects": "အသံ အီဖက်များ",
     "transitionsLibrary": "အသွင်ကူးပြောင်းမှု စာကြည့်တိုက်",
     "noFonts": "ဖောင့်မရှိပါ",
-    "noFontsDesc": "ဒေါင်းလုတ်လုပ်ပြီး freecut_settings ရှိ fonts subfolder တွင် ထည့်ပါ (configurations ကို စစ်ဆေးပါ)",
+    "noFontsDesc": "ဒေါင်းလုတ်လုပ်ပြီး wannacut_settings ရှိ fonts subfolder တွင် ထည့်ပါ (configurations ကို စစ်ဆေးပါ)",
     "licenseCC0tip": "မည်သည့်အခွင့်အရေးမျှ မသိမ်းထား — လွတ်လပ်စွာ အသုံးပြုနိုင်သည်၊ ဂုဏ်ပြုရန် မလိုအပ်ပါ။",
     "licenseCCBYtip": "အခမဲ့ အသုံးပြုနိုင်သည် — စာရေးသူကို ဂုဏ်ပြုပါ။",
     "licenseCCNCtip": "ကူးသန်းရောင်းဝယ်မှု မဟုတ်သော အသုံးပြုမှုသာ — ဂုဏ်ပြုချက် လိုအပ်သည်။"
@@ -387,7 +387,7 @@
       "square": "စတုရန်း",
       "all": "အားလုံး"
     },
-    "noFonts": "ဖောင့်မတွေ့ပါ။ ဒေါင်းလုတ်လုပ်ပြီး freecut_settings ရှိ fonts subfolder တွင် ထည့်ပါ (configurations ကို စစ်ဆေးပါ)",
+    "noFonts": "ဖောင့်မတွေ့ပါ။ ဒေါင်းလုတ်လုပ်ပြီး wannacut_settings ရှိ fonts subfolder တွင် ထည့်ပါ (configurations ကို စစ်ဆေးပါ)",
     "videoEffects": "ဗီဒီယို အီဖက်များ",
     "audioEffects": "အသံ အီဖက်များ",
     "textEffects": "စာသား အီဖက်များ",

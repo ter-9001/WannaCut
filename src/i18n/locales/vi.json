@@ -324,7 +324,7 @@
     "audioEffects": "Hiệu ứng Âm thanh",
     "transitionsLibrary": "Thư viện Chuyển cảnh",
     "noFonts": "Không có Phông chữ",
-    "noFontsDesc": "Tải xuống và đặt vào thư mục con fonts trong freecut_settings (kiểm tra cấu hình)",
+    "noFontsDesc": "Tải xuống và đặt vào thư mục con fonts trong wannacut_settings (kiểm tra cấu hình)",
     "licenseCC0tip": "Không giữ bản quyền — sử dụng tự do, không cần ghi công.",
     "licenseCCBYtip": "Miễn phí sử dụng — ghi công tác giả.",
     "licenseCCNCtip": "Chỉ dùng cho mục đích phi thương mại — cần ghi công."
@@ -387,7 +387,7 @@
       "square": "Hình vuông",
       "all": "Tất cả"
     },
-    "noFonts": "Không tìm thấy phông chữ. Tải xuống và đặt vào thư mục con fonts trong freecut_settings (kiểm tra cấu hình)",
+    "noFonts": "Không tìm thấy phông chữ. Tải xuống và đặt vào thư mục con fonts trong wannacut_settings (kiểm tra cấu hình)",
     "videoEffects": "Hiệu ứng Video",
     "audioEffects": "Hiệu ứng Âm thanh",
     "textEffects": "Hiệu ứng Văn bản",

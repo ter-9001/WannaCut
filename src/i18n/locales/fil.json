@@ -324,7 +324,7 @@
     "audioEffects": "Mga Audio Effect",
     "transitionsLibrary": "Transitions Library",
     "noFonts": "Walang Font",
-    "noFontsDesc": "I-download at ilagay sa subfolder na fonts sa loob ng freecut_settings (tingnan ang configurations)",
+    "noFontsDesc": "I-download at ilagay sa subfolder na fonts sa loob ng wannacut_settings (tingnan ang configurations)",
     "licenseCC0tip": "Walang reserbadong karapatan — gamitin nang libre, hindi kailangan ng credit.",
     "licenseCCBYtip": "Libreng gamitin — i-credit ang may-akda.",
     "licenseCCNCtip": "Para sa non-commercial na gamit lang — kailangan ng credit."
@@ -387,7 +387,7 @@
       "square": "Parisukat",
       "all": "Lahat"
     },
-    "noFonts": "Walang nahanap na font. I-download at ilagay sa subfolder na fonts sa loob ng freecut_settings (tingnan ang configurations)",
+    "noFonts": "Walang nahanap na font. I-download at ilagay sa subfolder na fonts sa loob ng wannacut_settings (tingnan ang configurations)",
     "videoEffects": "Video Effects",
     "audioEffects": "Mga Audio Effect",
     "textEffects": "Text Effects",

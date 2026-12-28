@@ -30,3 +30,9 @@ body {
 @keyframes asset-in-b {
   from { opacity: 0; transform: rotate(-6deg); }
 }
+
+/* Urdu: cada texto segue a própria direção (direita para a esquerda), mas a tela
+   não é espelhada, porque a timeline sempre corre da esquerda para a direita. */
+html:lang(ur) * {
+  unicode-bidi: plaintext;
+}

@@ -324,7 +324,7 @@
     "audioEffects": "오디오 효과",
     "transitionsLibrary": "전환 라이브러리",
     "noFonts": "글꼴 없음",
-    "noFontsDesc": "다운로드하여 freecut_settings의 하위 폴더 fonts에 넣으세요 (설정 확인)",
+    "noFontsDesc": "다운로드하여 wannacut_settings의 하위 폴더 fonts에 넣으세요 (설정 확인)",
     "licenseCC0tip": "권리 보유 없음 — 자유롭게 사용 가능, 크레딧 불필요.",
     "licenseCCBYtip": "자유롭게 사용 가능 — 작성자 크레딧 표기.",
     "licenseCCNCtip": "비상업적 용도로만 사용 가능 — 크레딧 필요."
@@ -387,7 +387,7 @@
       "square": "정사각형",
       "all": "전체"
     },
-    "noFonts": "글꼴을 찾을 수 없습니다. 다운로드하여 freecut_settings의 하위 폴더 fonts에 넣으세요 (설정 확인)",
+    "noFonts": "글꼴을 찾을 수 없습니다. 다운로드하여 wannacut_settings의 하위 폴더 fonts에 넣으세요 (설정 확인)",
     "videoEffects": "비디오 효과",
     "audioEffects": "오디오 효과",
     "textEffects": "텍스트 효과",

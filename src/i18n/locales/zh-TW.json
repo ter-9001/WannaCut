@@ -324,7 +324,7 @@
     "audioEffects": "音訊效果",
     "transitionsLibrary": "轉場庫",
     "noFonts": "沒有字型",
-    "noFontsDesc": "下載並放入 freecut_settings 中的 fonts 子資料夾（請檢查設定）",
+    "noFontsDesc": "下載並放入 wannacut_settings 中的 fonts 子資料夾（請檢查設定）",
     "licenseCC0tip": "不保留任何權利 — 可自由使用，無需署名。",
     "licenseCCBYtip": "免費使用 — 請註明作者。",
     "licenseCCNCtip": "僅限非商業用途 — 需要署名。"
@@ -387,7 +387,7 @@
       "square": "正方形",
       "all": "全部"
     },
-    "noFonts": "找不到字型。請下載並放入 freecut_settings 中的 fonts 子資料夾（請檢查設定）",
+    "noFonts": "找不到字型。請下載並放入 wannacut_settings 中的 fonts 子資料夾（請檢查設定）",
     "videoEffects": "影片效果",
     "audioEffects": "音訊效果",
     "textEffects": "文字效果",

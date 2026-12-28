@@ -324,7 +324,7 @@
     "audioEffects": "Efek Audio",
     "transitionsLibrary": "Pustaka Transisi",
     "noFonts": "Tidak Ada Font",
-    "noFontsDesc": "Unduh dan letakkan di subfolder fonts dalam freecut_settings (periksa konfigurasi)",
+    "noFontsDesc": "Unduh dan letakkan di subfolder fonts dalam wannacut_settings (periksa konfigurasi)",
     "licenseCC0tip": "Tanpa hak cipta — gunakan secara bebas, tidak perlu kredit.",
     "licenseCCBYtip": "Bebas digunakan — cantumkan kredit penulis.",
     "licenseCCNCtip": "Hanya untuk penggunaan non-komersial — kredit diperlukan."
@@ -387,7 +387,7 @@
       "square": "Persegi",
       "all": "Semua"
     },
-    "noFonts": "Tidak ada font yang ditemukan. Unduh dan letakkan di subfolder fonts dalam freecut_settings (periksa konfigurasi)",
+    "noFonts": "Tidak ada font yang ditemukan. Unduh dan letakkan di subfolder fonts dalam wannacut_settings (periksa konfigurasi)",
     "videoEffects": "Efek Video",
     "audioEffects": "Efek Audio",
     "textEffects": "Efek Teks",

@@ -324,7 +324,7 @@
     "audioEffects": "Efeitos de Áudio",
     "transitionsLibrary": "Biblioteca de Transições",
     "noFonts": "Sem Fontes",
-    "noFontsDesc": "Baixe e coloque na subpasta fonts dentro de freecut_settings (verifique as configurações)",
+    "noFontsDesc": "Baixe e coloque na subpasta fonts dentro de wannacut_settings (verifique as configurações)",
     "licenseCC0tip": "Sem direitos reservados — use livremente, sem necessidade de crédito.",
     "licenseCCBYtip": "Uso livre — credite o autor.",
     "licenseCCNCtip": "Somente uso não comercial — crédito obrigatório."
@@ -387,7 +387,7 @@
       "square": "Quadrado",
       "all": "Todos"
     },
-    "noFonts": "Nenhuma fonte encontrada. Baixe e coloque na subpasta fonts dentro de freecut_settings (verifique as configurações)",
+    "noFonts": "Nenhuma fonte encontrada. Baixe e coloque na subpasta fonts dentro de wannacut_settings (verifique as configurações)",
     "videoEffects": "Efeitos de Vídeo",
     "audioEffects": "Efeitos de Áudio",
     "textEffects": "Efeitos de Texto",

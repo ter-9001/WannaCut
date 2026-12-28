@@ -327,7 +327,7 @@
     "audioEffects": "Audio Effects",
     "transitionsLibrary": "Transitions Library",
     "noFonts": "No Fonts",
-    "noFontsDesc": "Download and put in subfolder fonts in freecut_settings (check the configurations)",
+    "noFontsDesc": "Download and put in subfolder fonts in wannacut_settings (check the configurations)",
     "licenseCC0tip": "No rights reserved — use freely, no credit needed.",
     "licenseCCBYtip": "Free to use — credit the author.",
     "licenseCCNCtip": "Non-commercial use only — credit required."
@@ -390,7 +390,7 @@
       "square": "Square",
       "all": "All"
     },
-    "noFonts": "No fonts found. Download and put in subfolder fonts in freecut_settings (check the configurations)",
+    "noFonts": "No fonts found. Download and put in subfolder fonts in wannacut_settings (check the configurations)",
     "videoEffects": "Video Effects",
     "audioEffects": "Audio Effects",
     "textEffects": "Text Effects",
