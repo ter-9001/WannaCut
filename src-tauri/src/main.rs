@@ -55,10 +55,10 @@ pub struct YtDlpPid(pub AtomicU32); // 0 = nenhum processo ativo
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
 
-use wgpu;
 
 
 mod audio_mix;
+mod gpu;
 mod process;
 mod proxy;
 mod plans;
@@ -2054,15 +2054,6 @@ async fn transfer_folder_content(old_path: String, new_path: String) -> Result<(
 
 
 #[tauri::command]
-async fn get_system_gpus() -> Vec<String> {
-    let instance = wgpu::Instance::default();
-    instance.enumerate_adapters(wgpu::Backends::all())
-        .iter()
-        .map(|adapter| adapter.get_info().name)
-        .collect()
-}
-
-#[tauri::command]
 async fn read_settings_file(path: String) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| e.to_string())
 }
@@ -2421,7 +2412,10 @@ fn configure_linux_media() {
 
 fn main() {
     #[cfg(target_os = "linux")]
-    configure_linux_media();
+    {
+        gpu::apply_ui_gpu();
+        configure_linux_media();
+    }
 
     thread::spawn(move || {
         let server = match Server::http("127.0.0.1:1234") {
@@ -2501,25 +2495,6 @@ fn main() {
             .map_err(|e| format!("Erro ao salvar frame como asset: {}", e))?;
 
         Ok(())
-    }
-
-    /// Retorna os argumentos de aceleração de hardware para o FFmpeg com base na GPU escolhida.
-    /// O nome da GPU vem do wannacut_settings.json (campo `gpu`, escolhido pelo usuário).
-    fn get_hwaccel_args(gpu_name: Option<&str>) -> Vec<String> {
-        let name = match gpu_name {
-            Some(n) if !n.is_empty() => n.to_lowercase(),
-            _ => return vec![],
-        };
-        if name.contains("nvidia") || name.contains("geforce") || name.contains("quadro") || name.contains("rtx") || name.contains("gtx") {
-            vec!["-hwaccel".into(), "cuda".into()]
-        } else if name.contains("amd") || name.contains("radeon") {
-            vec!["-hwaccel".into(), "vaapi".into(), "-vaapi_device".into(), "/dev/dri/renderD128".into()]
-        } else if name.contains("intel") {
-            vec!["-hwaccel".into(), "qsv".into()]
-        } else {
-            // GPU genérica reconhecida mas sem backend específico: deixa o FFmpeg decidir
-            vec!["-hwaccel".into(), "auto".into()]
-        }
     }
 
     /// Após todos os frames e o WAV serem salvos, monta o vídeo final com FFmpeg:
@@ -2664,6 +2639,7 @@ fn main() {
         fps: f64, // pode ser 23.976
         seg_index: u32,
         export_id: String,
+        encoder: Option<gpu::Encoder>,
         // Quantos cortes rodam juntos, para dividir os núcleos entre eles.
         parallel_cuts: usize,
         on_progress: tauri::ipc::Channel<f64>,
@@ -2681,6 +2657,7 @@ fn main() {
         std::fs::create_dir_all(&segments_dir)
             .map_err(|e| format!("Erro ao criar pasta de segmentos: {}", e))?;
 
+        let encoder = encoder.unwrap_or_default();
         let out_path = segments_dir.join(format!("seg_{:06}.mp4", seg_index));
 
         // Preset mais rápido que o do assemble final: este é um arquivo
@@ -2688,38 +2665,34 @@ fn main() {
         // entregável — não precisa do mesmo crf/preset "de vitrine".
         // "veryfast" já reduz bastante o tempo de encode em troca de um
         // arquivo levemente maior, sem perda perceptível de qualidade no crf 18.
-        let output = process::export_ffmpeg_with_progress(&export_id, [
-                "-y",
-                "-threads",
-                &threads,
-                "-ss",
-                &format!("{:.6}", asset_start.max(0.0)),
-                "-i",
-                &source_path.to_string_lossy(),
-                "-frames:v",
-                &frames.to_string(),
-                "-filter_threads",
-                "2",
-                "-vf",
-                // tpad repete o último quadro se o arquivo acabar um pouco antes do clip.
-                &format!("scale={}:{},tpad=stop=-1:stop_mode=clone", width, height),
-                "-r",
-                &fps.to_string(),
-                "-vsync",
-                "cfr",
-                "-an", // áudio é sempre tratado à parte pelo mix offline (mix_export_audio)
-                "-c:v",
-                "libx264",
-                "-threads",
-                &threads,
-                "-preset",
-                "veryfast",
-                "-crf",
-                "18",
-                "-pix_fmt",
-                "yuv420p",
-                &out_path.to_string_lossy(),
-            ], move |seconds| {
+        let mut args: Vec<String> = vec!["-y".into(), "-threads".into(), threads.clone()];
+        args.extend(encoder.input_args());
+        args.extend([
+            "-ss".into(),
+            format!("{:.6}", asset_start.max(0.0)),
+            "-i".into(),
+            source_path.to_string_lossy().to_string(),
+            "-frames:v".into(),
+            frames.to_string(),
+            "-filter_threads".into(),
+            "2".into(),
+            "-vf".into(),
+            // tpad repete o último quadro se o arquivo acabar um pouco antes do clip.
+            encoder.filters(&format!(
+                "scale={width}:{height},tpad=stop=-1:stop_mode=clone"
+            )),
+            "-r".into(),
+            fps.to_string(),
+            "-vsync".into(),
+            "cfr".into(),
+            "-an".into(), // áudio é sempre tratado à parte pelo mix offline (mix_export_audio)
+            "-threads".into(),
+            threads,
+        ]);
+        args.extend(encoder.output_args());
+        args.push(out_path.to_string_lossy().to_string());
+
+        let output = process::export_ffmpeg_with_progress(&export_id, args, move |seconds| {
                 let _ = on_progress.send((seconds / duration.max(0.001)).min(1.0));
             })
             .await
@@ -2754,6 +2727,7 @@ fn main() {
         width: u32,
         height: u32,
         export_id: String,
+        encoder: Option<gpu::Encoder>,
     ) -> Result<String, String> {
         let started_at = std::time::Instant::now();
         let proj = std::path::Path::new(&project_path);
@@ -2767,24 +2741,21 @@ fn main() {
         let out_path = segments_dir.join(format!("seg_{:06}.mp4", seg_index));
         let frame_pattern = frames_dir.join("%06d.png");
 
-        let output = process::export_ffmpeg(&export_id, [
-                "-y",
-                "-framerate",
-                &fps.to_string(),
-                "-i",
-                &frame_pattern.to_string_lossy(),
-                "-vf",
-                &format!("scale={}:{}", width, height),
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "18",
-                "-pix_fmt",
-                "yuv420p",
-                &out_path.to_string_lossy(),
-            ])
+        let encoder = encoder.unwrap_or_default();
+        let mut args: Vec<String> = vec!["-y".into()];
+        args.extend(encoder.input_args());
+        args.extend([
+            "-framerate".into(),
+            fps.to_string(),
+            "-i".into(),
+            frame_pattern.to_string_lossy().to_string(),
+            "-vf".into(),
+            encoder.filters(&format!("scale={width}:{height}")),
+        ]);
+        args.extend(encoder.output_args());
+        args.push(out_path.to_string_lossy().to_string());
+
+        let output = process::export_ffmpeg(&export_id, args)
             .await
             .map_err(|e| format!("FFmpeg (frames→segmento {}) falhou: {}", seg_index, e))?;
 
@@ -2959,7 +2930,11 @@ fn main() {
             save_project_config,
             create_project_setup,
             get_asset_dimensions,
-            get_system_gpus,
+            gpu::get_system_gpus,
+            gpu::get_default_gpu,
+            gpu::pick_export_encoder,
+            gpu::set_ui_gpu,
+            gpu::confirm_ui_gpu,
             read_settings_file,
             save_settings_file,
             init_settings_structure,

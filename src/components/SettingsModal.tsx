@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   X, Monitor, Film, Music, 
   Cpu, History, FolderEdit, Keyboard, 
-  AlertTriangle, Layout 
+  AlertTriangle, Layout, ChevronDown
 } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -22,7 +22,7 @@ interface ProjectSettings {
 
 interface wannacutSettings {react
   workspace: string;
-  gpu: string | null;
+  gpu: string | null; // null: a placa padrão; 'none': nenhuma
   shortcuts: string;
 }
 
@@ -42,6 +42,17 @@ interface Props {
 
 
 
+
+// Sem `appearance-none` o sistema desenha a caixa fechada com as cores dele.
+const Select = (props: React.SelectHTMLAttributes<HTMLSelectElement>) => (
+  <div className="relative w-full">
+    <select
+      {...props}
+      className="w-full appearance-none bg-[#090909] border border-white/10 rounded px-2 py-1.5 pr-8 text-xs outline-none text-white cursor-pointer"
+    />
+    <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
+  </div>
+);
 
 export const SettingsModal: React.FC<Props> = ({ 
   isOpen, 
@@ -69,6 +80,8 @@ export const SettingsModal: React.FC<Props> = ({
     shortcuts: ''
   });
   const [detectedGpus, setDetectedGpus] = useState<string[]>([]);
+  const [defaultGpu, setDefaultGpu] = useState<string | null>(null);
+  const [uiGpuState, setUiGpuState] = useState<string | null>(null);
 
 
     // Dentro do componente SettingsModal, adicione estes estados e funções:
@@ -197,7 +210,17 @@ const executeRestore = async () => {
     if (!configPath) return;
     try {
       const content = await invoke('read_settings_file', { path: `${configPath}/wannacut_settings.json` }) as string;
-      setwannacutSettings(JSON.parse(content));
+      const settings = JSON.parse(content);
+      setwannacutSettings(settings);
+      syncUiGpu(settings.gpu ?? null, false);
+    } catch (err) { console.error(err); }
+  };
+
+  // A interface só troca de placa quando o app abre de novo (hoje, só no Linux).
+  const syncUiGpu = async (name: string | null, userChoice: boolean) => {
+    try {
+      const ui = await invoke<{ state: string } | null>('set_ui_gpu', { name, userChoice });
+      setUiGpuState(ui?.state ?? null);
     } catch (err) { console.error(err); }
   };
 
@@ -205,8 +228,14 @@ const executeRestore = async () => {
     try {
       const gpus = await invoke('get_system_gpus') as string[];
       setDetectedGpus(gpus);
+      setDefaultGpu(await invoke<string | null>('get_default_gpu'));
     } catch (e) { setDetectedGpus([]); }
   };
+
+  const savedGpu = wannacutSettings.gpu === 'null' ? null : wannacutSettings.gpu;
+  const selectedGpu = savedGpu || defaultGpu || 'none';
+  // A escolhida aparece mesmo se não for encontrada agora (ex.: placa externa desligada).
+  const gpuOptions = [...new Set([...detectedGpus, selectedGpu])].filter(g => g !== 'none');
 
   const savewannacutSettings = async (newSettings: wannacutSettings) => {
     const configPath = localStorage.getItem("wannacut_settings_folder");
@@ -395,27 +424,25 @@ const executeRestore = async () => {
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1.5">
                     <label className="text-zinc-500 text-[9px] font-bold uppercase flex items-center gap-2 italic"><Film size={12} /> {t('settings.frameRate')}</label>
-                    <select 
-                      className="w-full bg-white/5 border border-white/10 rounded px-2 py-1.5 text-xs text-white outline-none"
+                    <Select
                       value={projSettings.fps}
                       onChange={(e) => setProjSettings({...projSettings, fps: parseFloat(e.target.value)})}
                     >
-                      <option value={23.976} className="bg-zinc-900">23.976 fps</option>
-                      <option value={24} className="bg-zinc-900">24 fps</option>
-                      <option value={30} className="bg-zinc-900">30 fps</option>
-                      <option value={60} className="bg-zinc-900">60 fps</option>
-                    </select>
+                      <option value={23.976} className="bg-[#090909] text-white">23.976 fps</option>
+                      <option value={24} className="bg-[#090909] text-white">24 fps</option>
+                      <option value={30} className="bg-[#090909] text-white">30 fps</option>
+                      <option value={60} className="bg-[#090909] text-white">60 fps</option>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-zinc-500 text-[9px] font-bold uppercase flex items-center gap-2 italic"><Music size={12} /> {t('settings.sampleRate')}</label>
-                    <select 
-                      className="w-full bg-white/5 border border-white/10 rounded px-2 py-1.5 text-xs text-white outline-none"
+                    <Select
                       value={projSettings.sampleRate}
                       onChange={(e) => setProjSettings({...projSettings, sampleRate: parseInt(e.target.value)})}
                     >
-                      <option value={44100} className="bg-zinc-900">44100 Hz</option>
-                      <option value={48000} className="bg-zinc-900">48000 Hz</option>
-                    </select>
+                      <option value={44100} className="bg-[#090909] text-white">44100 Hz</option>
+                      <option value={48000} className="bg-[#090909] text-white">48000 Hz</option>
+                    </Select>
                   </div>
                 </div>
               </div>
@@ -429,31 +456,33 @@ const executeRestore = async () => {
                     <h3 className="text-[9px] font-black uppercase tracking-widest">{t('settings.hardware')}</h3>
                   </div>
                   <div className="p-4 rounded border border-white/5 bg-white/2 space-y-3">
-                    <select 
-                      value={wannacutSettings.gpu || 'null'}
-                      onChange={(e) => {
-                        const val = e.target.value === 'none' ? null : e.target.value;
+                    <Select
+                      value={selectedGpu}
+                      onChange={async (e) => {
+                        const val = e.target.value;
                         const newS = {...wannacutSettings, gpu: val};
                         setwannacutSettings(newS);
-                        savewannacutSettings(newS);
+                        await savewannacutSettings(newS);
+                        await syncUiGpu(val, true);
+                        checkConfig(); // a exportação usa a cópia do App
                       }}
-                      className="w-full bg-black/40 border border-white/10 rounded px-2 py-1.5 text-xs outline-none text-white"
                     >
-                      <option value="none"> None </option>
-                      {detectedGpus.map(g => <option key={g} value={g}>{g}</option>)}
+                      <option value="none" className="bg-[#090909] text-white">None</option>
+                      {gpuOptions.map(g => <option key={g} value={g} className="bg-[#090909] text-white">{g}</option>)}
+                    </Select>
 
 
-                      
-                      
-                    </select>
-
-
-                    {(!wannacutSettings.gpu || wannacutSettings.gpu ==  "null" ) && (
+                    {selectedGpu === 'none' && (
                           <div className="flex gap-3 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 text-[10px] leading-relaxed italic">
                             <AlertTriangle size={24} className="shrink-0" />
                             <p>{t('settings.noGpuWarning')}</p>
                           </div>
                       )}
+                    {(uiGpuState === 'pending' || uiGpuState === 'failed') && (
+                      <p className={`text-[10px] leading-relaxed ${uiGpuState === 'failed' ? 'text-yellow-500' : 'text-cyan-400'}`}>
+                        {t(uiGpuState === 'failed' ? 'settings.gpuUiFailed' : 'settings.gpuRestart')}
+                      </p>
+                    )}
                   </div>
                 </section>
 
@@ -477,9 +506,9 @@ const executeRestore = async () => {
                   <div className="space-y-1.5">
                     <label className="text-zinc-600 text-[8px] font-bold uppercase italic">{t('settings.selectLang')}</label>
                     <div>
-                      <select value={i18n.language} onChange={e => change(e.target.value)}>
-                      {langs.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
-                    </select>
+                      <Select value={i18n.language} onChange={e => change(e.target.value)}>
+                      {langs.map(l => <option key={l.code} value={l.code} className="bg-[#090909] text-white">{l.label}</option>)}
+                    </Select>
                     </div>
                   </div>
                 </section>

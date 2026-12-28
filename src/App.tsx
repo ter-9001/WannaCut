@@ -88,7 +88,7 @@ import type { ShortcutEntry } from './components/ShortcutsModal';
 
 
 import { invoke } from '@tauri-apps/api/core';
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { aside, form, track } from 'framer-motion/client';
 import { mediaServerUrl, onPreviewProxyReady, preparePreview, resetPreview } from './Render/Render';
@@ -1003,6 +1003,21 @@ useEffect(() => {
     .catch(() => {}); // silently fall back to defaults
 }, []);
 
+// Primeira abertura com uma placa nova na interface: pergunta se a tela está normal.
+// A pergunta é uma janela do sistema, que aparece mesmo se a do app ficar em branco.
+const askingUiGpu = useRef(false);
+const checkUiGpu = async (gpu: string | null) => {
+  try {
+    const ui = await invoke<{ name: string; state: string } | null>('set_ui_gpu', { name: gpu, userChoice: false });
+    if (ui?.state !== 'testing' || askingUiGpu.current) return;
+    askingUiGpu.current = true;
+    const works = await ask(t('settings.gpuConfirm', { gpu: ui.name }), { title: 'WannaCut', kind: 'info' });
+    await invoke('confirm_ui_gpu', { works });
+  } catch (e) {
+    console.error('Falha ao conferir a placa da interface:', e);
+  }
+};
+
 // Efeito para validar a pasta de configurações ao abrir o app
 const checkConfig = async () => {
   const folder = localStorage.getItem("wannacut_settings_folder");
@@ -1025,6 +1040,7 @@ const checkConfig = async () => {
 
     setwannacutSettings(parsed);
     setRootPath(parsed.workspace ?? null);
+    checkUiGpu(parsed.gpu ?? null);
 
     if (!parsed.workspace) {
       console.warn("Workspace não definido.");

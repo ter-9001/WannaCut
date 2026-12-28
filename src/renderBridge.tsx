@@ -121,7 +121,8 @@ export interface ExportOptions {
   timelineTransitions?: any[];
   onProgress?: (percent: number) => void;
   onError?: (msg: string) => void;
-  gpuName?: string | null; 
+  /** Placa que codifica o vídeo, se der conta. Vazio: a padrão. 'none': só a CPU. */
+  gpuName?: string | null;
   /** Identifica esta exportação no Rust (ver cancel_export). */
   exportId: string;
   /** Abortado quando o usuário cancela: a exportação para e apaga os temporários. */
@@ -217,7 +218,6 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         targetPath,
         codec: exportCodec,   // 'mp3' | 'wav'
         duration,
-        gpuName: gpuName ?? null,
         exportId,
       });
 
@@ -249,6 +249,18 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   //            → 100% (concat + mux final)
   // =========================================================================
   const drawFrame = await getDrawFrameFunction();
+
+  // Um codificador só para todos os trechos: no final eles são juntados sem recodificar.
+  const encoder = await invoke<string | object>("pick_export_encoder", {
+    gpuName: gpuName ?? null, width: W, height: H, exportId,
+  });
+  console.log('[Export] codificador:', encoder);
+  let encodingFailed = false;
+  const encodeSegment = (command: string, args: Record<string, unknown>) =>
+    invoke(command, { ...args, encoder }).catch((err) => {
+      encodingFailed = true;
+      throw err;
+    });
 
   const plan = snapPlanToFrames(buildExportPlan(clips, timelineTransitions, W, H, duration), fps);
   const simpleCount  = plan.filter(s => s.kind === 'simple').length;
@@ -332,6 +344,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   console.log(`[Export] ${simpleCount} corte(s) simples, ${complexCount} segmento(s) complexo(s), concorrência=${cutConcurrency}`);
 
   let cutsPromise: Promise<void> = Promise.resolve();
+  let retryOnCpu = false;
 
   try {
     // Dispara TODOS os cortes simples em paralelo (limitado por
@@ -350,7 +363,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       cutProgress.onmessage = (ratio) => setSegmentRatio(idx, ratio);
 
       const cutStartedAt = performance.now();
-      await invoke("cut_clip_segment", {
+      await encodeSegment("cut_clip_segment", {
         projectPath: currentProjectPath,
         clipName:    seg.clip.name,
         assetStart:  Math.max(0, assetStart),
@@ -424,7 +437,7 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       }
 
       const assembleStartedAt = performance.now();
-      await invoke("assemble_frames_segment", {
+      await encodeSegment("assemble_frames_segment", {
         projectPath: currentProjectPath,
         segIndex: segIdx, fps, width: W, height: H,
         exportId,
@@ -472,7 +485,10 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     onProgress(100);
 
   } catch (err: any) {
-    if (!signal.aborted) onError?.(String(err));
+    if (encodingFailed && encoder !== 'cpu' && !signal.aborted) {
+      console.warn('[Export] a placa de vídeo falhou, recomeçando pela CPU:', err);
+      retryOnCpu = true;
+    } else if (!signal.aborted) onError?.(String(err));
   } finally {
     await cutsPromise.catch(() => {});
     await discardIfCancelled();
@@ -492,6 +508,12 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
 
     offscreenRenderer.dispose();
     auxCanvas.remove();
+  }
+
+  // Do zero: trechos de codificadores diferentes não podem ser juntados.
+  if (retryOnCpu && !signal.aborted) {
+    await invoke("discard_export_files", { projectPath: currentProjectPath }).catch(console.error);
+    await exportVideo({ ...opts, gpuName: 'none' });
   }
 }
 
