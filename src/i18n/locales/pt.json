@@ -232,6 +232,9 @@
     "transitionSettings": "Configurações de Transição",
     "transitionSlidersPlaceholder": "Os controles de duração da transição ficarão aqui.",
     "noTransitionsOnClip": "Nenhuma transição neste clipe",
+    "addEffect": "Adicionar efeito",
+    "addTransition": "Adicionar transição",
+    "transitionNeedsNeighbor": "Coloque outro clipe encostado neste para adicionar uma transição.",
     "mask": {
       "title": "Máscara",
       "none": "Nenhum",

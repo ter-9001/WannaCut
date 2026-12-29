@@ -232,6 +232,9 @@
     "transitionSettings": "Tetapan Peralihan",
     "transitionSlidersPlaceholder": "Peluncur tempoh peralihan akan dipaparkan di sini.",
     "noTransitionsOnClip": "Tiada peralihan pada klip ini",
+    "addEffect": "Tambah kesan",
+    "addTransition": "Tambah peralihan",
+    "transitionNeedsNeighbor": "Letakkan klip lain betul-betul di sebelah klip ini untuk menambah peralihan.",
     "mask": {
       "title": "Topeng",
       "none": "Tiada",

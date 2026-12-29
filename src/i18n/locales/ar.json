@@ -232,6 +232,9 @@
     "transitionSettings": "إعدادات الانتقال",
     "transitionSlidersPlaceholder": "ستظهر هنا أشرطة ضبط مدة الانتقال.",
     "noTransitionsOnClip": "لا توجد انتقالات في هذا المقطع",
+    "addEffect": "إضافة تأثير",
+    "addTransition": "إضافة انتقال",
+    "transitionNeedsNeighbor": "ضع مقطعًا آخر بجوار هذا المقطع مباشرة لإضافة انتقال.",
     "mask": {
       "title": "قناع",
       "none": "بلا",

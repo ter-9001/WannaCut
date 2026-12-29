@@ -232,6 +232,9 @@
     "transitionSettings": "Cài đặt Chuyển cảnh",
     "transitionSlidersPlaceholder": "Thanh trượt thời lượng chuyển cảnh sẽ ở đây.",
     "noTransitionsOnClip": "Không có chuyển cảnh nào trên clip này",
+    "addEffect": "Thêm hiệu ứng",
+    "addTransition": "Thêm chuyển cảnh",
+    "transitionNeedsNeighbor": "Đặt một clip khác sát clip này để thêm chuyển cảnh.",
     "mask": {
       "title": "Mask",
       "none": "Không có",

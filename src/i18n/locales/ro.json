@@ -232,6 +232,9 @@
     "transitionSettings": "Setările tranziției",
     "transitionSlidersPlaceholder": "Aici vor apărea glisoarele pentru durata tranziției.",
     "noTransitionsOnClip": "Nicio tranziție pe acest clip",
+    "addEffect": "Adaugă efect",
+    "addTransition": "Adaugă tranziție",
+    "transitionNeedsNeighbor": "Pune alt clip chiar lângă acesta pentru a adăuga o tranziție.",
     "mask": {
       "title": "Mască",
       "none": "Niciuna",

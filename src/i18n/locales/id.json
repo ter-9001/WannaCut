@@ -232,6 +232,9 @@
     "transitionSettings": "Pengaturan Transisi",
     "transitionSlidersPlaceholder": "Penggeser durasi transisi akan ditempatkan di sini.",
     "noTransitionsOnClip": "Tidak ada transisi pada klip ini",
+    "addEffect": "Tambah efek",
+    "addTransition": "Tambah transisi",
+    "transitionNeedsNeighbor": "Letakkan klip lain tepat di sebelah klip ini untuk menambahkan transisi.",
     "mask": {
       "title": "Mask",
       "none": "Tidak Ada",

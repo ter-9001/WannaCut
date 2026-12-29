@@ -232,6 +232,9 @@
     "transitionSettings": "ట్రాన్సిషన్ సెట్టింగ్‌లు",
     "transitionSlidersPlaceholder": "ట్రాన్సిషన్ వ్యవధి స్లయిడర్‌లు ఇక్కడ ఉంటాయి.",
     "noTransitionsOnClip": "ఈ క్లిప్‌లో ట్రాన్సిషన్‌లు లేవు",
+    "addEffect": "ఎఫెక్ట్ జోడించండి",
+    "addTransition": "ట్రాన్సిషన్ జోడించండి",
+    "transitionNeedsNeighbor": "ట్రాన్సిషన్ జోడించడానికి ఈ క్లిప్ పక్కనే మరో క్లిప్‌ను ఉంచండి.",
     "mask": {
       "title": "మాస్క్",
       "none": "ఏదీ లేదు",

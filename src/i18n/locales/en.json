@@ -235,6 +235,9 @@
     "transitionSettings": "Transition Settings",
     "transitionSlidersPlaceholder": "Transition duration sliders will go here.",
     "noTransitionsOnClip": "No transitions on this clip",
+    "addEffect": "Add effect",
+    "addTransition": "Add transition",
+    "transitionNeedsNeighbor": "Place another clip right next to this one to add a transition.",
     "mask": {
       "title": "Mask",
       "none": "None",

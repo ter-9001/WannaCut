@@ -232,6 +232,9 @@
     "transitionSettings": "Paramètres de transicion",
     "transitionSlidersPlaceholder": "Los cursors de durada de transicion seràn aicí.",
     "noTransitionsOnClip": "Cap de transicion sus aqueste clip",
+    "addEffect": "Apondre un efièch",
+    "addTransition": "Apondre una transicion",
+    "transitionNeedsNeighbor": "Plaçatz un autre clip just a costat d'aqueste per apondre una transicion.",
     "mask": {
       "title": "Masca",
       "none": "Cap",

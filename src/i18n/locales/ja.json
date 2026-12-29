@@ -232,6 +232,9 @@
     "transitionSettings": "トランジション設定",
     "transitionSlidersPlaceholder": "トランジションの長さのスライダーがここに表示されます。",
     "noTransitionsOnClip": "このクリップにトランジションはありません",
+    "addEffect": "エフェクトを追加",
+    "addTransition": "トランジションを追加",
+    "transitionNeedsNeighbor": "トランジションを追加するには、このクリップのすぐ隣に別のクリップを置いてください。",
     "mask": {
       "title": "マスク",
       "none": "なし",

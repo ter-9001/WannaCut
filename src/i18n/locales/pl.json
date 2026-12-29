@@ -232,6 +232,9 @@
     "transitionSettings": "Ustawienia przejścia",
     "transitionSlidersPlaceholder": "Tutaj pojawią się suwaki czasu trwania przejścia.",
     "noTransitionsOnClip": "Brak przejść w tym klipie",
+    "addEffect": "Dodaj efekt",
+    "addTransition": "Dodaj przejście",
+    "transitionNeedsNeighbor": "Aby dodać przejście, umieść inny klip tuż obok tego.",
     "mask": {
       "title": "Maska",
       "none": "Brak",

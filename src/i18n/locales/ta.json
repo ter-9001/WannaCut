@@ -232,6 +232,9 @@
     "transitionSettings": "மாற்ற அமைப்புகள்",
     "transitionSlidersPlaceholder": "மாற்றத்தின் கால அளவு ஸ்லைடர்கள் இங்கே இருக்கும்.",
     "noTransitionsOnClip": "இந்த கிளிப்பில் மாற்றங்கள் இல்லை",
+    "addEffect": "விளைவைச் சேர்",
+    "addTransition": "மாற்றத்தைச் சேர்",
+    "transitionNeedsNeighbor": "மாற்றத்தைச் சேர்க்க, இந்த கிளிப்பிற்கு அருகிலேயே மற்றொரு கிளிப்பை வைக்கவும்.",
     "mask": {
       "title": "மாஸ்க்",
       "none": "எதுவுமில்லை",

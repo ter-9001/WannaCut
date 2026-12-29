@@ -232,6 +232,9 @@
     "transitionSettings": "전환 설정",
     "transitionSlidersPlaceholder": "전환 지속 시간 슬라이더가 여기에 표시됩니다.",
     "noTransitionsOnClip": "이 클립에는 전환이 없습니다",
+    "addEffect": "효과 추가",
+    "addTransition": "전환 추가",
+    "transitionNeedsNeighbor": "전환을 추가하려면 다른 클립을 이 클립 바로 옆에 놓으세요.",
     "mask": {
       "title": "마스크",
       "none": "없음",

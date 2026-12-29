@@ -232,6 +232,9 @@
     "transitionSettings": "Mga Setting ng Transition",
     "transitionSlidersPlaceholder": "Ang mga slider ng tagal ng transition ay ilalagay dito.",
     "noTransitionsOnClip": "Walang transition sa clip na ito",
+    "addEffect": "Magdagdag ng effect",
+    "addTransition": "Magdagdag ng transition",
+    "transitionNeedsNeighbor": "Maglagay ng isa pang clip sa mismong tabi nito para makapagdagdag ng transition.",
     "mask": {
       "title": "Mask",
       "none": "Wala",

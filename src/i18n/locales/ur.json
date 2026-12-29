@@ -232,6 +232,9 @@
     "transitionSettings": "ٹرانزیشن کی ترتیبات",
     "transitionSlidersPlaceholder": "ٹرانزیشن کے دورانیے کے سلائیڈر یہاں ہوں گے۔",
     "noTransitionsOnClip": "اس کلپ پر کوئی ٹرانزیشن نہیں",
+    "addEffect": "ایفیکٹ شامل کریں",
+    "addTransition": "ٹرانزیشن شامل کریں",
+    "transitionNeedsNeighbor": "ٹرانزیشن شامل کرنے کے لیے اس کلپ کے بالکل ساتھ دوسرا کلپ رکھیں۔",
     "mask": {
       "title": "ماسک",
       "none": "کوئی نہیں",

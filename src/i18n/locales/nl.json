@@ -232,6 +232,9 @@
     "transitionSettings": "Overgangsinstellingen",
     "transitionSlidersPlaceholder": "Hier komen de schuifregelaars voor de duur van de overgang.",
     "noTransitionsOnClip": "Geen overgangen op deze clip",
+    "addEffect": "Effect toevoegen",
+    "addTransition": "Overgang toevoegen",
+    "transitionNeedsNeighbor": "Plaats een andere clip direct naast deze om een overgang toe te voegen.",
     "mask": {
       "title": "Masker",
       "none": "Geen",

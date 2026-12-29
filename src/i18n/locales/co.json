@@ -232,6 +232,9 @@
     "transitionSettings": "Parametri di transizione",
     "transitionSlidersPlaceholder": "I cursori per a durata di a transizione saranu quì.",
     "noTransitionsOnClip": "Nisuna transizione nant'à sta clip",
+    "addEffect": "Aghjunghje un effettu",
+    "addTransition": "Aghjunghje una transizione",
+    "transitionNeedsNeighbor": "Mette un antru clip accantu à questu per aghjunghje una transizione.",
     "mask": {
       "title": "Maschera",
       "none": "Nisunu",

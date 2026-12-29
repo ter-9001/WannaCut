@@ -232,6 +232,9 @@
     "transitionSettings": "Átmenet beállításai",
     "transitionSlidersPlaceholder": "Itt lesznek az átmenet hosszának csúszkái.",
     "noTransitionsOnClip": "Nincs átmenet ezen a klipen",
+    "addEffect": "Effekt hozzáadása",
+    "addTransition": "Átmenet hozzáadása",
+    "transitionNeedsNeighbor": "Átmenet hozzáadásához helyezz egy másik klipet közvetlenül emellé.",
     "mask": {
       "title": "Maszk",
       "none": "Nincs",

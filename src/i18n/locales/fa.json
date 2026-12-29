@@ -232,6 +232,9 @@
     "transitionSettings": "تنظیمات ترنزیشن",
     "transitionSlidersPlaceholder": "لغزنده‌های مدت ترنزیشن اینجا قرار می‌گیرند.",
     "noTransitionsOnClip": "این کلیپ ترنزیشن ندارد",
+    "addEffect": "افزودن جلوه",
+    "addTransition": "افزودن ترنزیشن",
+    "transitionNeedsNeighbor": "برای افزودن ترنزیشن، یک کلیپ دیگر را درست کنار این کلیپ بگذارید.",
     "mask": {
       "title": "ماسک",
       "none": "هیچ‌کدام",

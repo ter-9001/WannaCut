@@ -232,6 +232,9 @@
     "transitionSettings": "ট্রানজিশন সেটিংস",
     "transitionSlidersPlaceholder": "ট্রানজিশনের সময়কালের স্লাইডার এখানে থাকবে।",
     "noTransitionsOnClip": "এই ক্লিপে কোনো ট্রানজিশন নেই",
+    "addEffect": "ইফেক্ট যোগ করুন",
+    "addTransition": "ট্রানজিশন যোগ করুন",
+    "transitionNeedsNeighbor": "ট্রানজিশন যোগ করতে এই ক্লিপের ঠিক পাশে আরেকটি ক্লিপ রাখুন।",
     "mask": {
       "title": "মাস্ক",
       "none": "কোনোটি নয়",

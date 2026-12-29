@@ -232,6 +232,9 @@
     "transitionSettings": "Iinstellunge vum Iwwergàng",
     "transitionSlidersPlaceholder": "Do kumme d'Regler fer d'Düür vum Iwwergàng.",
     "noTransitionsOnClip": "Ken Iwwergäng uf dem Clip",
+    "addEffect": "Effekt derzüefiaje",
+    "addTransition": "Ewergàng derzüefiaje",
+    "transitionNeedsNeighbor": "Setz e ànderer Clip diräkt nawe dan, fer e Ewergàng derzüefiaje.",
     "mask": {
       "title": "Màsk",
       "none": "Ken",

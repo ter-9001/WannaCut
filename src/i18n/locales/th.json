@@ -232,6 +232,9 @@
     "transitionSettings": "การตั้งค่าทรานซิชัน",
     "transitionSlidersPlaceholder": "แถบปรับความยาวทรานซิชันจะอยู่ตรงนี้",
     "noTransitionsOnClip": "คลิปนี้ไม่มีทรานซิชัน",
+    "addEffect": "เพิ่มเอฟเฟกต์",
+    "addTransition": "เพิ่มทรานซิชัน",
+    "transitionNeedsNeighbor": "วางคลิปอื่นไว้ติดกับคลิปนี้เพื่อเพิ่มทรานซิชัน",
     "mask": {
       "title": "มาสก์",
       "none": "ไม่มี",

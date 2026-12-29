@@ -17,7 +17,7 @@
 
 import { useTranslation } from 'react-i18next';
 
-import { memo, useState, useRef, useEffect, useLayoutEffect } from 'react';
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { motion, AnimatePresence, number } from 'framer-motion';
 import * as THREE from 'three';
 
@@ -81,6 +81,7 @@ import Notifications, { NotificationsRef } from './components/Notification';
 import { getDrawFrameFunction, exportVideo, RenderEngineContext } from './renderBridge';
 import { SettingsModal } from './components/SettingsModal';
 import { PropertiesAside } from '@/components/PropertiesAside';
+import { RadialProperties } from '@/components/RadialProperties';
 import { ItensAside } from './components/ItensAside';
 import { ShortcutsModal, DEFAULT_SHORTCUTS } from './components/ShortcutsModal';
 import type { ShortcutEntry } from './components/ShortcutsModal';
@@ -1183,6 +1184,10 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
 
   // Change from null to empty arrays
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
+
+  // Menu circular de propriedades: abre com dois cliques em um clip
+  const [radialTarget, setRadialTarget] = useState<{ clipId: string; x: number } | null>(null);
+  const closeRadial = useCallback(() => setRadialTarget(null), []);
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
   const [isAssetDeleteConfirmOpen, setIsAssetDeleteConfirmOpen] = useState(false);
 
@@ -3985,6 +3990,11 @@ const handleDropOnClip = async (e: React.DragEvent, targetClipId: string) => {
   // Limpa o dataTransfer para este evento
   e.dataTransfer.clearData();
 
+  await applyToClip(targetClipId, effectDataRaw, transitionDataRaw);
+};
+
+// Aplica no clip um efeito (JSON com effectId e category), vindo de arrastar ou do menu circular
+const applyToClip = async (targetClipId: string, effectDataRaw: string, transitionDataRaw = '') => {
   // ── GATE DE PLANO (Neon / Glow) ─────────────────────────────────────────
   // Isso roda ANTES de qualquer setClips e usa uma checagem FRESCA
   // (force=true, ignora o cache de 15s) direto no Rust via `hasPlanAccess`
@@ -5501,6 +5511,41 @@ const isSpaceOccupied = (trackId: number, start: number, duration: number, exclu
 
 
 
+const MAX_JUNCTION_GAP = 0.4; // 400 ms
+
+// Clips encostados (até 400 ms) antes e depois deste, na mesma track
+const neighborsOf = (clip: Clip) => {
+  const trackClips = clips.filter(c => Number(c.trackId) === Number(clip.trackId)).sort((a, b) => a.start - b.start);
+  const i = trackClips.findIndex(c => c.id === clip.id);
+  const touching = (a?: Clip, b?: Clip) => !!a && !!b && b.start - (a.start + a.duration) <= MAX_JUNCTION_GAP;
+  return {
+    left: touching(trackClips[i - 1], trackClips[i]) ? trackClips[i - 1] : null,
+    right: touching(trackClips[i], trackClips[i + 1]) ? trackClips[i + 1] : null,
+  };
+};
+
+// Cria a transição entre dois clips vizinhos; troca a que já existir nessa junção
+const addTransition = (name: string, left: Clip, right: Clip) => {
+  const trackId = left.trackId;
+  const junctionTime = left.start + left.duration; // o fim do clip esquerdo é a referência
+  // Duração padrão: 0.5s para cada lado, limitada a 50% do clip vizinho
+  const half = Math.min(0.5, left.duration * 0.5, right.duration * 0.5);
+  const newTransition: TimelineTransition = {
+    id: crypto.randomUUID(),
+    name,
+    trackId,
+    junctionTime,
+    durationLeft: half,
+    durationRight: half,
+    clipLeftId: left.id,
+    clipRightId: right.id,
+  };
+  setTimelineTransitions(prev => [
+    ...prev.filter(t => !(Number(t.trackId) === Number(trackId) && Math.abs(t.junctionTime - junctionTime) < 0.05)),
+    newTransition,
+  ]);
+};
+
 const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
   e.preventDefault();
   e.stopPropagation();
@@ -5525,22 +5570,14 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
       const calib = 20/calib2 
       const dropTime = Math.max(0, ((x + scrollLeft) / pixelsPerSecond)- calib - 3);
 
-
-
-      
-      alert(dropTime)
-
       // Clips nessa track ordenados por start
       const trackClips = clips
         .filter(c => Number(c.trackId) === Number(trackId))
         .sort((a, b) => a.start - b.start);
 
-      const MAX_JUNCTION_GAP = 0.4; // 400 ms
-
       // Achar par de clips onde dropTime está próximo da junção (end do A / start do B)
       let foundLeft: Clip | null = null;
       let foundRight: Clip | null = null;
-      let junctionTime = 0;
 
       /*
       
@@ -5595,7 +5632,6 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
           }  
 
           const junction = (endA + startB) / 2;
-          junctionTime = endA; // usar o fim do clip esquerdo como ponto de referência
           console.log('variaveis pra trasition', dropTime ,clipA, clipB, endA, junction)
           break;
         }  
@@ -5610,28 +5646,7 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
         return;
       }
 
-      // Duração padrão: 0.5s para cada lado, limitada a 50% do clip vizinho
-      const defaultHalf = Math.min(0.5, foundLeft.duration * 0.5, foundRight.duration * 0.5);
-
-      // Remover transição existente nessa mesma junção, se houver
-      const newTransition: TimelineTransition = {
-        id: crypto.randomUUID(),
-        name: data.transitionId,
-        trackId,
-        junctionTime,
-        durationLeft: defaultHalf,
-        durationRight: defaultHalf,
-        clipLeftId: foundLeft.id,
-        clipRightId: foundRight.id,
-      };
-
-      setTimelineTransitions(prev => {
-        // Substituir transição existente na mesma junção
-        const filtered = prev.filter(
-          t => !(t.trackId === trackId && Math.abs(t.junctionTime - junctionTime) < 0.05)
-        );
-        return [...filtered, newTransition];
-      });
+      addTransition(data.transitionId, foundLeft, foundRight);
 
       setNotification({ message: `Transition "${data.transitionId}" added`, type: 'success' }); setTimeout(() => setNotification(null), 3000);
     } catch (err) {
@@ -7187,6 +7202,7 @@ return (
 
               
                 <div 
+                  data-preview-area
                   className="bg-[#050505] rounded-xl border border-zinc-800 flex items-center justify-center relative group cursor-pointer overflow-hidden shadow-2xl transition-all duration-500 ease-in-out"
                   style={{ 
                     aspectRatio: `${projectConfig.width} / ${projectConfig.height}`,
@@ -7335,7 +7351,26 @@ return (
       isRendering = {isRendering}
     />
 
-
+      <RadialProperties
+        target={isRendering ? null : radialTarget}
+        onClose={closeRadial}
+        clips={clips}
+        assets={assets}
+        currentTimeRef={currentTimeRef}
+        setClips={setClips}
+        updateKeyframes={updateKeyframes}
+        getInterpolatedValueWithFades={getInterpolatedValueWithFades}
+        knowTypeByAssetName={knowTypeByAssetName}
+        COLOR_MAP={COLOR_MAP}
+        availableFonts={availableFonts}
+        removeEffectFromClip={removeEffectFromClip}
+        transitions={timelineTransitions}
+        setTransitions={setTimelineTransitions}
+        addEffect={(clipId, effectId, category) => applyToClip(clipId, JSON.stringify({ effectId, category }))}
+        neighborsOf={neighborsOf}
+        addTransition={addTransition}
+        lockedTracks={tracks.filter(tr => tr.lock).map(tr => Number(tr.id))}
+      />
 
         </main>
 
@@ -7725,7 +7760,7 @@ return (
 
 
             <motion.div 
-              key={clip.id} layoutId={clip.id}
+              key={clip.id} layoutId={clip.id} data-clip-id={clip.id}
               // Anima só a posição: animar a largura espremia o conteúdo (waveform) ao cortar
               layout="position"
               onDragOver={(e) => {
@@ -7782,7 +7817,13 @@ return (
               onMouseMove={(e) => handleClipMouseMove(e, clip)}
               onMouseLeave={() => setHoverKeyframe(prev => prev ? { ...prev, visible: false } : null)}
 
-               //onDoubleClick={(e) =>{ e.stopPropagation(); }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                // Com os keyframes à mostra, clicar no clip cria pontos; Ctrl/Shift é seleção múltipla
+                if (clip.activeKeyframeView || e.ctrlKey || e.shiftKey) return;
+                setSelectedClipIds([clip.id]);
+                setRadialTarget({ clipId: clip.id, x: e.clientX });
+              }}
             >
 
         {clip.effects?.length > 0 && (
@@ -7840,6 +7881,7 @@ return (
                         // O menu é desenhado dentro dos clipes: sem isto, clicar nele também
                         // selecionaria o clipe que está por baixo.
                         onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
                       >
                         {/* Opção: Separate/Recover Audio (Apenas Vídeo) */}
 

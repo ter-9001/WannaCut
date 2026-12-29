@@ -232,6 +232,9 @@
     "transitionSettings": "Geçiş Ayarları",
     "transitionSlidersPlaceholder": "Geçiş süresi kaydırıcıları burada yer alacak.",
     "noTransitionsOnClip": "Bu klipte geçiş yok",
+    "addEffect": "Efekt ekle",
+    "addTransition": "Geçiş ekle",
+    "transitionNeedsNeighbor": "Geçiş eklemek için bu klibin hemen yanına başka bir klip yerleştirin.",
     "mask": {
       "title": "Maske",
       "none": "Yok",

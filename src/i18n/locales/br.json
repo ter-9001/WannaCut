@@ -232,6 +232,9 @@
     "transitionSettings": "Arventennoù an treuzkemm",
     "transitionSlidersPlaceholder": "Amañ e vo ar riklerioù evit padelezh an treuzkemm.",
     "noTransitionsOnClip": "Treuzkemm ebet war ar c'hlip-mañ",
+    "addEffect": "Ouzhpennañ un efed",
+    "addTransition": "Ouzhpennañ un treuzkemm",
+    "transitionNeedsNeighbor": "Lakait ur c'hlip all stok ouzh hemañ evit ouzhpennañ un treuzkemm.",
     "mask": {
       "title": "Maskl",
       "none": "Hini ebet",

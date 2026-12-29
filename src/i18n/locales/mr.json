@@ -232,6 +232,9 @@
     "transitionSettings": "ट्रान्झिशन सेटिंग्ज",
     "transitionSlidersPlaceholder": "ट्रान्झिशनच्या कालावधीचे स्लायडर येथे असतील.",
     "noTransitionsOnClip": "या क्लिपवर ट्रान्झिशन नाहीत",
+    "addEffect": "इफेक्ट जोडा",
+    "addTransition": "ट्रान्झिशन जोडा",
+    "transitionNeedsNeighbor": "ट्रान्झिशन जोडण्यासाठी या क्लिपच्या अगदी शेजारी दुसरी क्लिप ठेवा.",
     "mask": {
       "title": "मास्क",
       "none": "काहीही नाही",

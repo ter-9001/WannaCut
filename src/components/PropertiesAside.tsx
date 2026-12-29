@@ -11,7 +11,7 @@ import {converterSpeed, reverterSpeed, convertDB, convertZoom} from '@/App'
 
 
 
-const useEditableValue = (interpolatedValue: number, onUpdate: (val: number) => void, type: null | string = null) => {
+export const useEditableValue = (interpolatedValue: number, onUpdate: (val: number) => void, type: null | string = null) => {
   const [localValue, setLocalValue] = useState(interpolatedValue);
 
   useEffect(() => {
@@ -73,10 +73,10 @@ interface PropertiesAsideProps {
 // MASK SECTION
 // ---------------------------------------------------------------------------
 
-const MASK_TYPES_VALUES = ['none', 'linear', 'radial', 'rectangle', 'heart', 'star', 'trailer'] as const;
+export const MASK_TYPES_VALUES = ['none', 'linear', 'radial', 'rectangle', 'heart', 'star', 'trailer'] as const;
 type MaskType = typeof MASK_TYPES_VALUES[number];
 
-const DEFAULT_MASK = {
+export const DEFAULT_MASK = {
   type:         'none' as MaskType,
   x:            0,
   y:            0,
@@ -357,7 +357,7 @@ const BasicSection = ({ clip, isVideo, isText, isAudio, isImage, activeHex, posX
                       }
                     }}
                     onBlur={posYState.handleBlurOrEnter}
-                    onKeyDown={(e) => e.key === 'Enter' && posXState.handleBlurOrEnter(e)}
+                    onKeyDown={(e) => e.key === 'Enter' && posYState.handleBlurOrEnter(e)}
                     className="w-full bg-white/5 border border-white/5 rounded px-2 py-1 text-[10px] text-white outline-none focus:border-white/20 transition-all" 
                   />
                 </PropertyRow>
@@ -1107,7 +1107,7 @@ const BasicSection = ({ clip, isVideo, isText, isAudio, isImage, activeHex, posX
 // EFFECTS SECTION
 // ---------------------------------------------------------------------------
 
-const EffectControl = ({ effect, onUpdate }) => {
+export const EffectControl = ({ effect, onUpdate }) => {
   const { t } = useTranslation();
 
   const renderSlider = (label: string, attr: string, min: number, max: number, step: number, unset = (min + max) / 2) => (

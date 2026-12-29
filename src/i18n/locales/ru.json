@@ -232,6 +232,9 @@
     "transitionSettings": "Настройки перехода",
     "transitionSlidersPlaceholder": "Здесь будут ползунки длительности перехода.",
     "noTransitionsOnClip": "Нет переходов на этом клипе",
+    "addEffect": "Добавить эффект",
+    "addTransition": "Добавить переход",
+    "transitionNeedsNeighbor": "Чтобы добавить переход, поместите другой клип вплотную к этому.",
     "mask": {
       "title": "Маска",
       "none": "Нет",

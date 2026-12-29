@@ -190,7 +190,7 @@ const CloudFontPreviewStyles = ({ fonts }: { fonts: any[] }) => {
 
 
 
-const VIDEO_EFFECTS = [
+export const VIDEO_EFFECTS = [
   { id: 'camera_shake', label: 'Camera Shake' },
   { id: 'chromatic_aberration', label: 'Chromatic Aberration' },
   { id: 'film_grain', label: 'Film Grain' },
@@ -210,7 +210,7 @@ const VIDEO_EFFECTS = [
 
 ];
 
-const AUDIO_EFFECTS = [
+export const AUDIO_EFFECTS = [
   { id: 'microphone', label: 'Microfone' },
   { id: 'alien', label: 'Alien' },
   { id: 'pitch', label: 'Pitch' },
@@ -219,7 +219,7 @@ const AUDIO_EFFECTS = [
 // Efeitos de revelação de texto: controlam COMO o texto aparece na tela no
 // início do clip. Todos compartilham o mesmo parâmetro de configuração
 // (duração até o texto ficar "normal"), definido no PropertiesAside.
-const TEXT_EFFECTS = [
+export const TEXT_EFFECTS = [
   { id: 'typewrite', label: 'Typewrite' },
   { id: 'pop_in', label: 'Pop-in / Bounce' },
   { id: 'glitch_text', label: 'Glitch' },
@@ -231,7 +231,7 @@ const TEXT_EFFECTS = [
   { id: 'glow', label: 'Glow', pro: true },
 ];
 
-const TRANSITIONS_LIST = [
+export const TRANSITIONS_LIST = [
   { id: 'smooth_push', label: 'Smooth Push' },
   { id: 'rgb_split_glitch', label: 'RGB Split Glitch' },
   { id: 'cube_flip', label: 'Cube Flip' },

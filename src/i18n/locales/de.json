@@ -232,6 +232,9 @@
     "transitionSettings": "Übergangseinstellungen",
     "transitionSlidersPlaceholder": "Hier erscheinen die Regler für die Übergangsdauer.",
     "noTransitionsOnClip": "Keine Übergänge auf diesem Clip",
+    "addEffect": "Effekt hinzufügen",
+    "addTransition": "Übergang hinzufügen",
+    "transitionNeedsNeighbor": "Platziere einen anderen Clip direkt neben diesem, um einen Übergang hinzuzufügen.",
     "mask": {
       "title": "Maske",
       "none": "Keine",
