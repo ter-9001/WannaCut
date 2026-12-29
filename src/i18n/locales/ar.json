@@ -69,6 +69,7 @@
     "pasteMask": "لصق القناع",
     "hideKeyframes": "إخفاء الإطارات المفتاحية",
     "keyframable": "يدعم الإطارات المفتاحية",
+    "subclip": "مقطع فرعي",
     "removeClip": "إزالة المقطع",
     "removeTransition": "إزالة الانتقال",
     "deleteKfConfirm": "هل تريد حذف كل الإطارات المفتاحية لهذه الخاصية؟",

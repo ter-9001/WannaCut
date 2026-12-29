@@ -69,6 +69,7 @@
     "pasteMask": "Colar Máscara",
     "hideKeyframes": "Ocultar Keyframes",
     "keyframable": "Aceita Keyframe",
+    "subclip": "Subclip",
     "removeClip": "Remover Clipe",
     "removeTransition": "Remover transição",
     "deleteKfConfirm": "Deseja excluir todos os keyframes desta propriedade?",

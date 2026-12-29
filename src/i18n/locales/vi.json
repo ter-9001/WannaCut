@@ -69,6 +69,7 @@
     "pasteMask": "Dán Mask",
     "hideKeyframes": "Ẩn Keyframe",
     "keyframable": "Có thể Keyframe",
+    "subclip": "Subclip",
     "removeClip": "Xóa Clip",
     "removeTransition": "Xóa chuyển cảnh",
     "deleteKfConfirm": "Bạn có muốn xóa tất cả keyframe cho thuộc tính này không?",

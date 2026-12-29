@@ -69,6 +69,7 @@
     "pasteMask": "マスクを貼り付け",
     "hideKeyframes": "キーフレームを隠す",
     "keyframable": "キーフレーム対応",
+    "subclip": "サブクリップ",
     "removeClip": "クリップを削除",
     "removeTransition": "トランジションを削除",
     "deleteKfConfirm": "このプロパティのキーフレームをすべて削除しますか？",

@@ -69,6 +69,7 @@
     "pasteMask": "Вставить маску",
     "hideKeyframes": "Скрыть ключевые кадры",
     "keyframable": "Поддерживает ключевые кадры",
+    "subclip": "Субклип",
     "removeClip": "Удалить клип",
     "removeTransition": "Удалить переход",
     "deleteKfConfirm": "Удалить все ключевые кадры этого свойства?",

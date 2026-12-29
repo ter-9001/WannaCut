@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
-import { Check, Copy, Download, Film, Image as ImageIcon, Loader2, Music, Pause, Play, Search, Type, X } from 'lucide-react';
+import { Check, Copy, Download, Film, Image as ImageIcon, Loader2, MoreHorizontal, Music, Pause, Play, Scissors, Search, Type, X } from 'lucide-react';
 import {
   CloudFontPreviewStyles, formatDuration, getLicenseKind,
   type FreesoundSound, type LicenseFilter, type PexelsItem, type PexelsPhoto, type PexelsVideo,
@@ -42,6 +42,8 @@ interface Props {
   loadSystemFonts: () => Promise<void>;
   showNotify: (message: string, type: any) => void;
   insertItem: (item: NewItem, target: ItemsTarget) => Promise<void>;
+  /** Abre o arquivo no monitor de subclips. */
+  openSubclip: (name: string) => void;
 }
 
 type SectionId = 'media' | 'sound' | 'images' | 'text';
@@ -185,14 +187,23 @@ interface SectionProps {
   /** Prepara o item (baixa, se preciso) e o coloca na timeline. */
   place: (key: string, prepare: () => Promise<NewItem>) => void;
   onError: (e: unknown) => void;
+  close: () => void;
 }
 
-const MediaSection = ({ props, target, busy, place }: SectionProps) => {
+const MediaSection = ({ props, target, busy, place, close }: SectionProps) => {
   const { t } = useTranslation();
   const { assets, formatTime } = props;
   const [query, setQuery] = useState('');
   // Já começa com o que cabe na faixa clicada; o resto iria para uma faixa nova.
   const [types, setTypes] = useState<string[]>(target.trackType === 'audio' ? ['audio'] : target.trackType === 'video' ? ['video', 'image'] : []);
+  // Cartão com o menu dos três pontinhos aberto; um clique fora fecha.
+  const [menu, setMenu] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const dismiss = (e: PointerEvent) => { if (!(e.target as Element).closest?.('[data-item-menu]')) setMenu(null); };
+    window.addEventListener('pointerdown', dismiss, true);
+    return () => window.removeEventListener('pointerdown', dismiss, true);
+  }, [menu]);
   const known = useRef(new Set(assets.map((a) => a.name)));
 
   const shown = useMemo(() => {
@@ -215,7 +226,24 @@ const MediaSection = ({ props, target, busy, place }: SectionProps) => {
       {shown.length === 0 ? <Empty icon={<Film size={26} />}>{t('sidebar.noResultsFound')}</Empty> : (
         <Grid rows={2} width={136}>
           {shown.map((a) => (
-            <ItemCard key={a.path} title={a.name} busy={busy === a.path} disabled={!!busy} onPick={() => place(a.path, async () => ({ kind: 'media', name: a.name }))}>
+            <ItemCard key={a.path} title={a.name} busy={busy === a.path} disabled={!!busy} onPick={() => place(a.path, async () => ({ kind: 'media', name: a.name }))}
+              extra={
+                <span data-item-menu className="absolute right-1 top-1 flex flex-col items-end gap-1">
+                  <button type="button" disabled={!!busy} title={t('sidebar.options')} aria-label={t('sidebar.options')} aria-haspopup="menu" aria-expanded={menu === a.path}
+                    onClick={() => setMenu((m) => (m === a.path ? null : a.path))}
+                    className={`flex h-6 w-6 items-center justify-center rounded-md text-white hover:bg-(--clip) ${menu === a.path ? 'bg-(--clip)' : 'bg-black/60'}`}>
+                    <MoreHorizontal size={14} />
+                  </button>
+                  {menu === a.path && (
+                    <span role="menu" className="rounded-lg border border-white/15 bg-zinc-900 p-1 shadow-2xl">
+                      <button type="button" role="menuitem" onClick={() => { close(); props.openSubclip(a.name); }}
+                        className="flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 text-[11px] text-white hover:bg-(--clip)">
+                        <Scissors size={12} />{t('timeline.subclip')}
+                      </button>
+                    </span>
+                  )}
+                </span>
+              }>
               {a.type === 'audio' ? <Music size={26} className="absolute inset-0 m-auto text-zinc-400" />
                 : a.thumbnailUrl ? <img src={a.thumbnailUrl} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
                 : <Loader2 size={18} className="absolute inset-0 m-auto animate-spin text-zinc-500" />}
@@ -479,7 +507,7 @@ const Overlay = (props: Props & { target: ItemsTarget }) => {
   const trackLeft = row && document.querySelector(`[data-track-area="${target.trackId}"]`)?.getBoundingClientRect().left;
   const x = typeof trackLeft === 'number' ? trackLeft + target.time * pixelsPerSecond : target.x;
   const area = row ?? { top: target.y - 24, bottom: target.y + 24 };
-  const sectionProps = { props, target, busy, place, onError };
+  const sectionProps = { props, target, busy, place, onError, close };
 
   return (
     <RadialShell

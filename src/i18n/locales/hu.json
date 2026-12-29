@@ -69,6 +69,7 @@
     "pasteMask": "Maszk beillesztése",
     "hideKeyframes": "Kulcskockák elrejtése",
     "keyframable": "Kulcskockázható",
+    "subclip": "Subclip",
     "removeClip": "Klip eltávolítása",
     "removeTransition": "Átmenet eltávolítása",
     "deleteKfConfirm": "Törlöd a tulajdonság összes kulcskockáját?",

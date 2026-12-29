@@ -69,6 +69,7 @@
     "pasteMask": "Wklej maskę",
     "hideKeyframes": "Ukryj klatki kluczowe",
     "keyframable": "Obsługuje klatki kluczowe",
+    "subclip": "Subclip",
     "removeClip": "Usuń klip",
     "removeTransition": "Usuń przejście",
     "deleteKfConfirm": "Czy chcesz usunąć wszystkie klatki kluczowe tej właściwości?",

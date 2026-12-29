@@ -69,6 +69,7 @@
     "pasteMask": "Вставити маску",
     "hideKeyframes": "Сховати ключові кадри",
     "keyframable": "Можна анімувати",
+    "subclip": "Субкліп",
     "removeClip": "Вилучити кліп",
     "removeTransition": "Вилучити перехід",
     "deleteKfConfirm": "Видалити всі ключові кадри цієї властивості?",

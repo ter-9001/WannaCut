@@ -69,6 +69,7 @@
     "pasteMask": "粘贴蒙版",
     "hideKeyframes": "隐藏关键帧",
     "keyframable": "可设关键帧",
+    "subclip": "子剪辑",
     "removeClip": "移除剪辑",
     "removeTransition": "移除过渡效果",
     "deleteKfConfirm": "要删除此属性的所有关键帧吗？",

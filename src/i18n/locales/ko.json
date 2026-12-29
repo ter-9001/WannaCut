@@ -69,6 +69,7 @@
     "pasteMask": "마스크 붙여넣기",
     "hideKeyframes": "키프레임 숨기기",
     "keyframable": "키프레임 가능",
+    "subclip": "서브클립",
     "removeClip": "클립 제거",
     "removeTransition": "전환 제거",
     "deleteKfConfirm": "이 속성의 모든 키프레임을 삭제하시겠습니까?",

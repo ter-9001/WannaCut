@@ -69,6 +69,7 @@
     "pasteMask": "Pegar Máscara",
     "hideKeyframes": "Ocultar Keyframes",
     "keyframable": "Con Keyframes",
+    "subclip": "Subclip",
     "removeClip": "Eliminar Clip",
     "removeTransition": "Eliminar transición",
     "deleteKfConfirm": "¿Deseas eliminar todos los keyframes de esta propiedad?",

@@ -69,6 +69,7 @@
     "pasteMask": "Tempel Mask",
     "hideKeyframes": "Sembunyikan Keyframe",
     "keyframable": "Dapat Diberi Keyframe",
+    "subclip": "Subclip",
     "removeClip": "Hapus Klip",
     "removeTransition": "Hapus transisi",
     "deleteKfConfirm": "Apakah Anda ingin menghapus semua keyframe untuk properti ini?",

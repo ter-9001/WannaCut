@@ -18,7 +18,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
-import { motion, AnimatePresence, number } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig, number } from 'framer-motion';
 import * as THREE from 'three';
 
 //Icons for the Render
@@ -72,7 +72,8 @@ import {
   Copy,
   ClipboardPaste,
   VolumeOff,
-  VolumeIcon
+  VolumeIcon,
+  Scissors as SubclipIcon
   
 } from 'lucide-react';
 
@@ -1228,7 +1229,49 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
 const [sourceAsset, setSourceAsset] = useState<Asset | null>(null);
 const [inPoint, setInPoint] = useState<number>(0);
 const [outPoint, setOutPoint] = useState<number>(0);
-const sourceVideoRef = useRef<HTMLVideoElement>(null);
+const sourceVideoRef = useRef<HTMLVideoElement | null>(null);
+// O vídeo só é solto quando o monitor sai da tela: durante a animação de saída
+// o último quadro continua visível.
+const attachSourceVideo = useCallback((el: HTMLVideoElement | null) => {
+  if (!el) stopSourceVideo2();
+  sourceVideoRef.current = el;
+}, []);
+// true = aberto pela opção "Subclip", sem depender de um asset selecionado
+const sourcePinned = useRef(false);
+const sourceStart = useRef(0); // onde o asset começa ao abrir
+
+const openSubclip = (assetName: string, from = 0, to = 0) => {
+  const asset = assets.find(a => a.name === assetName);
+  if (!asset) return;
+  sourcePinned.current = true;
+  sourceStart.current = from;
+  setSelectedAssets([]);
+  setSourceAsset({ ...asset }); // objeto novo: recarrega mesmo se já estiver aberto
+  setInPoint(from);
+  setOutPoint(to);
+};
+
+const closeSourceMonitor = () => {
+  sourcePinned.current = false;
+  setSelectedAssets([]);
+};
+
+// O monitor acompanha a seleção: sem asset selecionado, ele sai.
+useEffect(() => {
+  if (sourcePinned.current || !sourceAsset || selectedAssets.some(a => a.name === sourceAsset.name)) return;
+  setSourceAsset(selectedAssets[selectedAssets.length - 1] ?? null);
+  setInPoint(0);
+  setOutPoint(0);
+}, [selectedAssets, sourceAsset]);
+
+useEffect(() => {
+  if (sourceAsset) return;
+  // O mouse pode estar sobre o monitor quando ele some, e aí não há mouseleave:
+  // a barra de espaço ficaria presa nele.
+  setIsPlaying2(false);
+  setIsMouseOverSource(false);
+  isMouseOverRef.current = false;
+}, [sourceAsset]);
 
  
 
@@ -2920,6 +2963,7 @@ const handleTimelineMouseDown = (e: React.MouseEvent) => {
 
   // Limpa seleção anterior a menos que use Shift
   if (!e.shiftKey) setSelectedClipIds([]);
+  setSelectedAssets(prev => (prev.length ? [] : prev));
 };
 
 
@@ -3485,6 +3529,7 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
   //allow multiples selections with shift and ctrl
   const toggleAssetSelection = (asset: Asset, isShift: boolean) => {
     setSelectedClipIds([]); // Clear clips when selecting assets
+    sourcePinned.current = false;
 
     
 
@@ -3499,6 +3544,27 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
     });
   };
 
+  // Clicar fora de clips e assets tira a seleção. Controles (botões, campos, régua,
+  // preview, alças) e os painéis que usam a seleção não contam como "fora".
+  const blankPress = useRef<{ x: number; y: number } | null>(null);
+  const isBlankSpot = (e: React.MouseEvent) => {
+    const el = e.target as Element;
+    return e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey
+      && e.currentTarget.contains(el) // menus e diálogos em portal ficam de fora
+      && !el.closest('[data-clip-id], [data-keep-selection], [draggable="true"], button, input, textarea, select, a, .fixed, [class*="cursor-"]');
+  };
+  const handleBlankPress = (e: React.MouseEvent) => {
+    blankPress.current = isBlankSpot(e) ? { x: e.clientX, y: e.clientY } : null;
+  };
+  const handleBlankClick = (e: React.MouseEvent) => {
+    const from = blankPress.current;
+    blankPress.current = null;
+    // Se o mouse andou, foi um arraste (ex.: a caixa que seleciona clips).
+    if (!from || !isBlankSpot(e) || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
+    setSelectedClipIds(prev => (prev.length ? [] : prev));
+    setSelectedAssets(prev => (prev.length ? [] : prev));
+  };
+
   /**
  * Manages multiple clip selection.
  * If shiftKey is pressed, it toggles the clip in the current selection.
@@ -3506,6 +3572,7 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
  */
   const toggleClipSelection = (clipId: string, isMultiSelect: boolean) => {
     // Clear asset selection when interacting with clips
+    sourcePinned.current = false;
     setSelectedAssets([]);
 
     setSelectedClipIds(prev => {
@@ -4331,12 +4398,15 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
     useEffect(() => {
       if (!sourceAsset) return;
       stopSourceVideo2();
+      let current = true;
+      const startAt = sourceStart.current;
+      sourceStart.current = 0;
 
       // Reset ao trocar de asset
       hasAudio2.current = true;
-      internalTime2.current = 0;
+      internalTime2.current = startAt;
       sourceDuration2.current = 0;
-      setCurrentTime2(0);
+      setCurrentTime2(startAt);
       setIsPlaying2(false);
 
       const assetType = knowTypeByAssetName(sourceAsset.name);
@@ -4371,14 +4441,18 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
         invoke<{ path: string } | null>('get_preview_proxy', { projectPath: currentProjectPath, fileName: sourceAsset.name })
           .catch(() => null)
           .then(proxy => {
-            if (sourceVideoRef.current !== video) return;
+            if (!current || sourceVideoRef.current !== video) return;
             video.src = mediaServerUrl(proxy?.path ?? filePath);
-            video.currentTime = 0;
+            video.currentTime = internalTime2.current;
           });
       }
       invoke<{ duration: number }>('get_duration', { path: filePath })
-        .then(meta => { sourceDuration2.current = meta.duration; })
-        .catch(() => { sourceDuration2.current = 0; });
+        .then(meta => {
+          if (!current) return;
+          sourceDuration2.current = meta.duration;
+          setCurrentTime2(internalTime2.current + 1e-6); // a barra precisa da duração para se desenhar
+        })
+        .catch(() => { if (current) sourceDuration2.current = 0; });
 
       // Tenta carregar o áudio extraído; marca hasAudio2=false se falhar
       if (audioRef2.current) {
@@ -4401,12 +4475,14 @@ const canvasRef2 = useRef<HTMLCanvasElement>(null);
         // Unicode funcionam (pelo asset:// falhavam). O data URL de antes carregava o
         // áudio inteiro na memória, em base64.
         audioEl.src = mediaServerUrl(audioFilePath);
+        audioEl.currentTime = startAt;
 
         return () => {
+          current = false;
           audioEl.removeEventListener('error', handleError);
-          stopSourceVideo2();
         };
       }
+      return () => { current = false; };
     }, [sourceAsset]);
 
 
@@ -6740,11 +6816,11 @@ return (
       </div>
     ) : (
       /* --- EDITOR VIEW --- */
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full" onMouseDownCapture={handleBlankPress} onClick={handleBlankClick}>
         {/* Editor Header */}
         <header className="h-12 border-b border-zinc-800 flex items-center justify-between px-4 bg-[#111] z-10 shadow-md">
           <div className="flex items-center gap-4">
-            <button onClick={() => {setIsPlaying(false); resetPreview(); setIsSetupOpen(true); setIsProjectLoaded(false)}} className="text-zinc-500 hover:text-white text-[10px] font-bold">{t('header.back')}</button>
+            <button onClick={() => {setIsPlaying(false); resetPreview(); closeSourceMonitor(); setIsSetupOpen(true); setIsProjectLoaded(false)}} className="text-zinc-500 hover:text-white text-[10px] font-bold">{t('header.back')}</button>
             <h1 className="text-[11px] font-black uppercase text-white tracking-widest">{projectName}</h1>
           </div>
           <div className="flex items-center gap-3">
@@ -6808,10 +6884,26 @@ return (
 
 
   
-    {/* SOURCE MONITOR (Auxiliary) - Now properly aligned and centered */}
-      <section 
+    {/* SOURCE MONITOR (Auxiliary): só existe com um asset aberto. O espaço abre e fecha
+        por fora; o monitor entra de baixo para cima e sai por cima. */}
+    <MotionConfig reducedMotion="user">
+    <AnimatePresence initial={false}>
+    {sourceAsset && (
+    <motion.div
+      key="source-monitor"
+      className="h-full shrink-0 overflow-hidden"
+      initial={{ width: 0 }}
+      animate={{ width: sourceWidth, transition: { duration: isResizingSource.current ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] } }}
+      exit={{ width: 0, transition: { duration: 0.3, delay: 0.12, ease: [0.22, 1, 0.36, 1] } }}
+    >
+      <motion.section
+      data-source-monitor
+      data-keep-selection
+      initial={{ opacity: 0, scale: 0.8, y: 120 }}
+      animate={{ opacity: 1, scale: 1, y: 0, pointerEvents: 'auto', transition: { type: 'spring', stiffness: 260, damping: 26, opacity: { duration: 0.25 } } }}
+      exit={{ opacity: 0, scale: 0.8, y: -120, pointerEvents: 'none', transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }}
       style={{ width: `${sourceWidth}px` }}
-      className="relative h-full w-72 border-r border-white/5 bg-[#080808] flex flex-col shrink-0"
+      className="relative h-full border-r border-white/5 bg-[#080808] flex flex-col"
       onMouseEnter={() => {setIsMouseOverSource(true); isMouseOverRef.current = true;}}
       onMouseLeave={() => {setIsMouseOverSource(false); isMouseOverRef.current = false;}}
       >
@@ -6823,8 +6915,6 @@ return (
   <div className="relative aspect-video bg-black rounded-lg overflow-hidden border border-white/10 shadow-2xl">
    
 
-    {sourceAsset ? (
-
     <div>
         <canvas
           ref={canvasRef2}
@@ -6834,7 +6924,7 @@ return (
         />
         {/* Vídeo do asset: o navegador desenha direto, sem copiar cada quadro. */}
         <video
-          ref={sourceVideoRef}
+          ref={attachSourceVideo}
           muted
           playsInline
           preload="auto"
@@ -6860,12 +6950,6 @@ return (
         />
 
     </div>
-      
-    ) : (
-      <div className="flex items-center justify-center h-full text-zinc-600 text-xs">
-        {t('main.selectasset')}
-      </div>
-    )}
 
     {/* Overlay de Status */}
     <div className="absolute bottom-4 left-4 flex items-center gap-2">
@@ -6876,8 +6960,17 @@ return (
     </div>
   </div>
 
+  <button
+    type="button"
+    title={t('settings.dismiss')}
+    aria-label={t('settings.dismiss')}
+    onClick={closeSourceMonitor}
+    className="absolute top-6 right-6 z-30 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-zinc-300 hover:bg-red-600 hover:text-white transition-colors"
+  >
+    <X size={14} />
+  </button>
+
   {/* Overlay de Drag and Drop */}
-    {sourceAsset && (
       <div
         draggable
         onDragStart={(e) => {
@@ -6899,14 +6992,12 @@ return (
            <Plus size={24} className="text-white" />
         </div>
       </div>
-    )}
 
   {/* Interação: Barra de Progresso e Marcadores I/O */}
   <div className="space-y-4">
     <div 
       className="relative h-3 bg-white/5 rounded-full cursor-pointer overflow-hidden"
       onClick={(e) => {
-        if (!sourceAsset) return;
         const duration = sourceDuration2.current;
         if (!duration || duration <= 0) return;
 
@@ -6961,7 +7052,11 @@ return (
     }}
     className="absolute top-0 right-0 w-1.5 h-full cursor-col-resize z-[60] hover:bg-blue-500/40 transition-colors"
   />
-      </section>
+      </motion.section>
+    </motion.div>
+    )}
+    </AnimatePresence>
+    </MotionConfig>
 
 
       {showContextMenu && (
@@ -7297,7 +7392,7 @@ return (
             
 
             {/* PLAYER CONTROLS */}
-            <div className="flex items-center gap-8 mt-6">
+            <div data-keep-selection className="flex items-center gap-8 mt-6">
               <button onClick={() => {seekToNearestCut(-1)}} className="text-zinc-600 hover:text-white transition-colors"><SkipBack size={24} fill="currentColor"/></button>
               <button 
                 onClick={togglePlay}
@@ -7364,6 +7459,7 @@ return (
         loadSystemFonts={loadSystemFonts}
         showNotify={showNotify}
         insertItem={insertItem}
+        openSubclip={openSubclip}
       />
 
         </main>
@@ -7385,7 +7481,7 @@ return (
           />
 
           {/* Timeline Toolbar */}
-          <div className="h-10 border-b border-zinc-900 flex items-center px-4 justify-between bg-[#0e0e0e] shrink-0">
+          <div data-keep-selection className="h-10 border-b border-zinc-900 flex items-center px-4 justify-between bg-[#0e0e0e] shrink-0">
             <div className="flex items-center gap-6">
               <button onClick={handleSplit} className="flex items-center gap-2 text-[10px] font-black text-zinc-500 hover:text-red-500 uppercase transition-colors">
                 <Scissors size={14}/> {t('timeline.split')}
@@ -7860,14 +7956,10 @@ return (
 
              {contextMenu && (() => {
              
-             const menuHeight = 180; 
               const menuWidth = 200;  
-              
-              const overflowY = contextMenu.y + menuHeight > window.innerHeight;
               
               const overflowX = contextMenu.x + menuWidth > window.innerWidth;
 
-              const adjustedY = overflowY ? contextMenu.y - menuHeight : contextMenu.y;
               const adjustedX = overflowX ? contextMenu.x - menuWidth : contextMenu.x;
 
               return (
@@ -7875,7 +7967,9 @@ return (
 
                       <div 
                         className="fixed z-200 min-w-[200px] bg-zinc-900/95 backdrop-blur-xl border border-white/10 shadow-2xl rounded-lg py-1.5 animate-in fade-in zoom-in duration-100 "
-                        style={{ top: adjustedY, left: adjustedX }}
+                        style={{ top: contextMenu.y, left: adjustedX }}
+                        // A altura depende das opções do clip: sobe o que faltar para caber na janela.
+                        ref={(el) => { if (el) el.style.top = `${Math.max(8, Math.min(contextMenu.y, window.innerHeight - el.offsetHeight - 8))}px`; }}
                         // O menu é desenhado dentro dos clipes: sem isto, clicar nele também
                         // selecionaria o clipe que está por baixo.
                         onClick={(e) => e.stopPropagation()}
@@ -8216,6 +8310,22 @@ return (
                               </div>
                             )}
                           </div>
+                        )}
+
+                        {/* Abre o trecho do clip no monitor de subclips */}
+                        {assets.some(a => a.name === contextMenu.clip.name) && (
+                          <button
+                            onClick={() => {
+                              const { name, beginmoment, duration, keyframes } = contextMenu.clip;
+                              const from = beginmoment || 0;
+                              openSubclip(name, from, from + compositionToMediaTime(duration, (keyframes?.speed ?? []) as any));
+                              setContextMenu(null);
+                            }}
+                            className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-violet-600 hover:text-white transition-colors flex items-center gap-3"
+                          >
+                            <SubclipIcon size={14} className="opacity-70" />
+                            <span>{t('timeline.subclip')}</span>
+                          </button>
                         )}
 
                         {/* Outras opções padrão (Exemplo: Delete) */}

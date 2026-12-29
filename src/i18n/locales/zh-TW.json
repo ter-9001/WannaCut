@@ -69,6 +69,7 @@
     "pasteMask": "貼上遮罩",
     "hideKeyframes": "隱藏關鍵影格",
     "keyframable": "可設定關鍵影格",
+    "subclip": "子剪輯",
     "removeClip": "移除剪輯",
     "removeTransition": "移除轉場效果",
     "deleteKfConfirm": "要刪除此屬性的所有關鍵影格嗎？",

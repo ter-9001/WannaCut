@@ -69,6 +69,7 @@
     "pasteMask": "Maske einfügen",
     "hideKeyframes": "Keyframes ausblenden",
     "keyframable": "Mit Keyframes animierbar",
+    "subclip": "Subclip",
     "removeClip": "Clip entfernen",
     "removeTransition": "Übergang entfernen",
     "deleteKfConfirm": "Möchtest du alle Keyframes dieser Eigenschaft löschen?",

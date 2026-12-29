@@ -69,6 +69,7 @@
     "pasteMask": "Masker plakken",
     "hideKeyframes": "Keyframes verbergen",
     "keyframable": "Met keyframes te animeren",
+    "subclip": "Subclip",
     "removeClip": "Clip verwijderen",
     "removeTransition": "Overgang verwijderen",
     "deleteKfConfirm": "Wil je alle keyframes van deze eigenschap verwijderen?",

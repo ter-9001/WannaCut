@@ -69,6 +69,7 @@
     "pasteMask": "I-paste ang Mask",
     "hideKeyframes": "Itago ang mga Keyframe",
     "keyframable": "Pwedeng Keyframe-in",
+    "subclip": "Subclip",
     "removeClip": "Alisin ang Clip",
     "removeTransition": "Alisin ang transition",
     "deleteKfConfirm": "Gusto mo bang burahin lahat ng keyframe para sa property na ito?",

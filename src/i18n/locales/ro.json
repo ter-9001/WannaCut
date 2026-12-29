@@ -69,6 +69,7 @@
     "pasteMask": "Lipește masca",
     "hideKeyframes": "Ascunde cadrele cheie",
     "keyframable": "Animabil cu cadre cheie",
+    "subclip": "Subclip",
     "removeClip": "Elimină clipul",
     "removeTransition": "Elimină tranziția",
     "deleteKfConfirm": "Vrei să ștergi toate cadrele cheie ale acestei proprietăți?",

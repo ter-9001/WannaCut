@@ -69,6 +69,7 @@
     "pasteMask": "Incolla maschera",
     "hideKeyframes": "Nascondi fotogrammi chiave",
     "keyframable": "Animabile",
+    "subclip": "Subclip",
     "removeClip": "Rimuovi clip",
     "removeTransition": "Rimuovi transizione",
     "deleteKfConfirm": "Vuoi eliminare tutti i fotogrammi chiave di questa proprietà?",

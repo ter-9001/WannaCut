@@ -71,6 +71,7 @@
     "pasteMask": "Paste Mask",
     "hideKeyframes": "Hide Keyframes",
     "keyframable": "Keyframable",
+    "subclip": "Subclip",
     "removeClip": "Remove Clip",
     "removeTransition": "Remove transition",
     "deleteKfConfirm": "Do you want to delete all keyframes for this property?",

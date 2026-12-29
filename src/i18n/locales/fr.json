@@ -69,6 +69,7 @@
     "pasteMask": "Coller le masque",
     "hideKeyframes": "Masquer les images clés",
     "keyframable": "Animable",
+    "subclip": "Subclip",
     "removeClip": "Supprimer le clip",
     "removeTransition": "Supprimer la transition",
     "deleteKfConfirm": "Voulez-vous supprimer toutes les images clés de cette propriété ?",

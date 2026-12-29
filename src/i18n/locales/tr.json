@@ -69,6 +69,7 @@
     "pasteMask": "Maskeyi Yapıştır",
     "hideKeyframes": "Anahtar Kareleri Gizle",
     "keyframable": "Anahtar kare eklenebilir",
+    "subclip": "Subclip",
     "removeClip": "Klibi Kaldır",
     "removeTransition": "Geçişi kaldır",
     "deleteKfConfirm": "Bu özelliğin tüm anahtar karelerini silmek istiyor musunuz?",

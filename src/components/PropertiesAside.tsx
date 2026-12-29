@@ -1454,7 +1454,7 @@ export const PropertiesAside = ({
   ];
 
   return (
-    <aside className={`flex flex-col h-full bg-[#090909] border-l border-white/10 overflow-hidden 
+    <aside data-keep-selection className={`flex flex-col h-full bg-[#090909] border-l border-white/10 overflow-hidden 
     ${isRendering ? 'opacity-40 pointer-events-none select-none' : ''}`} style={{ width: 300 }}>
       
       {/* HEADER NAV HORIZONTAL */}

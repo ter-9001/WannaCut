@@ -69,6 +69,7 @@
     "pasteMask": "วางมาสก์",
     "hideKeyframes": "ซ่อนคีย์เฟรม",
     "keyframable": "ใช้คีย์เฟรมได้",
+    "subclip": "ซับคลิป",
     "removeClip": "ลบคลิป",
     "removeTransition": "ลบทรานซิชัน",
     "deleteKfConfirm": "ต้องการลบคีย์เฟรมทั้งหมดของคุณสมบัตินี้หรือไม่?",
