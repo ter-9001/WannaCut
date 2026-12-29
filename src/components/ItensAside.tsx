@@ -39,7 +39,7 @@ interface FreesoundPreviews {
   'preview-lq-mp3'?: string;
 }
 
-interface FreesoundSound {
+export interface FreesoundSound {
   id: number;
   name: string;
   username: string;
@@ -49,7 +49,7 @@ interface FreesoundSound {
   download: string;
 }
 
-type LicenseFilter = 'cc0' | 'ccby' | 'ccnc';
+export type LicenseFilter = 'cc0' | 'ccby' | 'ccnc';
 
 // ── Pexels types ──────────────────────────────────────────────
 interface PexelsPhotoSrc {
@@ -61,7 +61,7 @@ interface PexelsPhotoSrc {
   tiny: string;
 }
 
-interface PexelsPhoto {
+export interface PexelsPhoto {
   id: number;
   width: number;
   height: number;
@@ -97,7 +97,7 @@ interface PexelsVideoUser {
   url: string | null;
 }
 
-interface PexelsVideo {
+export interface PexelsVideo {
   id: number;
   width: number;
   height: number;
@@ -112,11 +112,11 @@ interface PexelsVideo {
 }
 
 // unified grid item
-type PexelsItem =
+export type PexelsItem =
   | { kind: 'photo'; data: PexelsPhoto }
   | { kind: 'video'; data: PexelsVideo };
 
-function getLicenseKind(licenseUrl: string): LicenseFilter | null {
+export function getLicenseKind(licenseUrl: string): LicenseFilter | null {
   const l = licenseUrl.toLowerCase();
   if (l.includes('zero') || l.includes('cc0'))               return 'cc0';
   if (l.includes('noncommercial') || l.includes('nc'))       return 'ccnc';
@@ -124,7 +124,7 @@ function getLicenseKind(licenseUrl: string): LicenseFilter | null {
   return null;
 }
 
-function formatDuration(secs: number): string {
+export function formatDuration(secs: number): string {
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
   return `${m}:${s.toString().padStart(2, '0')}`;
@@ -168,7 +168,7 @@ interface ItensAsideProps {
 }
 
 
-const CloudFontPreviewStyles = ({ fonts }: { fonts: any[] }) => {
+export const CloudFontPreviewStyles = ({ fonts }: { fonts: any[] }) => {
   return (
     <style>
       {fonts.map(font => {

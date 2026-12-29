@@ -82,6 +82,7 @@ import { getDrawFrameFunction, exportVideo, RenderEngineContext } from './render
 import { SettingsModal } from './components/SettingsModal';
 import { PropertiesAside } from '@/components/PropertiesAside';
 import { RadialProperties } from '@/components/RadialProperties';
+import { RadialItems, type ItemsTarget, type NewItem } from '@/components/RadialItems';
 import { ItensAside } from './components/ItensAside';
 import { ShortcutsModal, DEFAULT_SHORTCUTS } from './components/ShortcutsModal';
 import type { ShortcutEntry } from './components/ShortcutsModal';
@@ -1188,6 +1189,9 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
   // Menu circular de propriedades: abre com dois cliques em um clip
   const [radialTarget, setRadialTarget] = useState<{ clipId: string; x: number } | null>(null);
   const closeRadial = useCallback(() => setRadialTarget(null), []);
+  // Menu circular de itens: ponto vazio da timeline com dois cliques
+  const [itemsTarget, setItemsTarget] = useState<ItemsTarget | null>(null);
+  const closeItems = useCallback(() => setItemsTarget(null), []);
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
   const [isAssetDeleteConfirmOpen, setIsAssetDeleteConfirmOpen] = useState(false);
 
@@ -4581,7 +4585,7 @@ const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginm
   if(type == null) return
 
 
-  const dimensions = assets.find( a => a.name === assetName)?.dimensions || null
+  const dimensions = dragData?.dimensions ?? assets.find( a => a.name === assetName)?.dimensions ?? null
 
   // Trecho marcado (in/out) no player do asset, se houver
   const subclipDuration = dragData?.duration > 0 ? dragData.duration : null;
@@ -5513,6 +5517,20 @@ const isSpaceOccupied = (trackId: number, start: number, duration: number, exclu
 
 const MAX_JUNCTION_GAP = 0.4; // 400 ms
 
+// Os dois clips da junção mais próxima de um instante, se estiverem encostados
+const junctionAt = (trackId: number, time: number): [Clip, Clip] | null => {
+  const trackClips = clips.filter(c => Number(c.trackId) === Number(trackId)).sort((a, b) => a.start - b.start);
+  let best: [Clip, Clip] | null = null;
+  let bestDistance = Infinity;
+  for (let i = 0; i < trackClips.length - 1; i++) {
+    const [a, b] = [trackClips[i], trackClips[i + 1]];
+    if (time < a.start || time > b.start + b.duration) continue; // solto fora dos dois
+    const distance = Math.abs(time - (a.start + a.duration + b.start) / 2);
+    if (distance < bestDistance) { best = [a, b]; bestDistance = distance; }
+  }
+  return best && best[1].start - (best[0].start + best[0].duration) <= MAX_JUNCTION_GAP ? best : null;
+};
+
 // Clips encostados (até 400 ms) antes e depois deste, na mesma track
 const neighborsOf = (clip: Clip) => {
   const trackClips = clips.filter(c => Number(c.trackId) === Number(clip.trackId)).sort((a, b) => a.start - b.start);
@@ -5526,7 +5544,7 @@ const neighborsOf = (clip: Clip) => {
 
 // Cria a transição entre dois clips vizinhos; troca a que já existir nessa junção
 const addTransition = (name: string, left: Clip, right: Clip) => {
-  const trackId = left.trackId;
+  const trackId = Number(left.trackId);
   const junctionTime = left.start + left.duration; // o fim do clip esquerdo é a referência
   // Duração padrão: 0.5s para cada lado, limitada a 50% do clip vizinho
   const half = Math.min(0.5, left.duration * 0.5, right.duration * 0.5);
@@ -5541,9 +5559,102 @@ const addTransition = (name: string, left: Clip, right: Clip) => {
     clipRightId: right.id,
   };
   setTimelineTransitions(prev => [
-    ...prev.filter(t => !(Number(t.trackId) === Number(trackId) && Math.abs(t.junctionTime - junctionTime) < 0.05)),
+    ...prev.filter(t => !(Number(t.trackId) === trackId && Math.abs(t.junctionTime - junctionTime) < 0.05)),
     newTransition,
   ]);
+};
+
+// Coloca na faixa um item novo (asset ou texto); se não couber nela, cria outra faixa.
+// dragData: fonte do texto, trecho marcado no player, ou medidas de um asset recém-baixado
+const placeNewItem = (trackId: number | null, time: number, assetName: string, dragData: any = null) => {
+  const isText = dragData?.type === 'text';
+  const whatType = isText ? 'text' : knowTypeByAssetName(assetName, true);
+  if (!whatType) return; // tipo inválido: knowTypeByAssetName já avisou
+
+  const assetNow = assets.find(a => a.name === assetName);
+  const sourceDuration = dragData?.sourceDuration ?? assetNow?.duration;
+
+  // Setup durations: Text is effectively infinite, Media follows asset duration
+  const defaultDuration = isText ? 5 : (sourceDuration ? Math.min(sourceDuration, 10) : 5);
+  const duration = dragData?.duration || defaultDuration;
+
+  const fits = trackId !== null
+    && tracks.find(t => t.id === trackId)?.type === whatType
+    && !isSpaceOccupied(trackId, time, duration, null);
+
+  if (!fits) {
+    // Create new track if occupied or type mismatch
+    createClipOnNewTrack(isText ? (dragData?.font || "Text") : assetName, time, dragData?.beginmoment || 0, 10, isText ? 'text' : null, dragData);
+    return;
+  }
+
+  const newClip: Clip = {
+    id: crypto.randomUUID(),
+    name: isText ? "Text" : assetName,
+    start: time,
+    duration,
+    originalduration: duration,
+    beginmoment: dragData?.beginmoment || 0,
+    color: getRandomColor(),
+    trackId,
+    maxduration: isText ? 36000 : (sourceDuration ?? 10),
+    dimensions: dragData?.dimensions ?? assetNow?.dimensions ?? null,
+    scale: 1,
+    type: whatType,
+    font: isText ? (dragData?.font || "SofiaRoughBlackInline") : null,
+    font_size: isText ? 14 : null,
+    font_shine: isText ? { size: 0, intensity: 0, color: null } : null,
+    font_stroke: isText ? { width: 0, color: '#000000' } : null,
+    font_color: '#ffffff'
+  };
+
+  setClips(prev => [...prev, newClip]);
+};
+
+// ── MENU CIRCULAR DE ITENS ─────────────────────────────────────────────────
+// Dois cliques em uma área vazia: o item escolhido entra naquele ponto.
+
+const openItemsMenu = (e: React.MouseEvent, track: Tracks | null) => {
+  if (track?.lock) return;
+  let time = 0;
+  if (track) {
+    time = Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left) / pixelsPerSecond);
+    // Com o ímã ligado, só gruda no vizinho se o clique foi bem perto dele
+    const snapped = getSnappedTime(time, null, track.id);
+    if (Math.abs(snapped - time) * pixelsPerSecond <= 10) time = snapped;
+  } else {
+    const box = timelineContainerRef.current;
+    if (!box) return;
+    // Mesma conta da agulha (movePlayhead)
+    time = Math.max(0, (e.clientX - box.getBoundingClientRect().left - (asidetrackwidth + 15) + box.scrollLeft) / pixelsPerSecond);
+  }
+  setDeleteClipId(null); // sobra de um arraste cancelado apagaria aquele clip
+  setItemsTarget({ trackId: track?.id ?? null, trackType: track?.type ?? null, time, x: e.clientX, y: e.clientY });
+};
+
+const insertItem = async (item: NewItem, { trackId, time }: ItemsTarget) => {
+  saveHistory(clips, assets, tracks);
+  if (item.kind === 'text') {
+    placeNewItem(trackId, time, item.font, { type: 'text', font: item.font });
+    return;
+  }
+
+  // Um asset recém-baixado ainda não tem as medidas na lista: lê do arquivo
+  const asset = assets.find(a => a.name === item.name);
+  const path = `${currentProjectPath}/videos/${item.name}`;
+  const type = knowTypeByAssetName(item.name);
+  const [sourceDuration, dimensions] = await Promise.all([
+    type === 'image' ? 10 : invoke<{ duration: number }>('get_duration', { path }).then(m => m.duration).catch(() => asset?.duration ?? 10),
+    type === 'audio' ? null : asset?.dimensions ?? invoke<Position>('get_asset_dimensions', { path }).catch(() => null),
+  ]);
+
+  // Entre dois clips, entra só o pedaço que cabe no espaço clicado
+  const next = clips.filter(c => c.trackId === trackId && c.start >= time).sort((a, b) => a.start - b.start)[0];
+  const room = next ? next.start - time : Infinity;
+  const sameType = tracks.find(t => t.id === trackId)?.type === knowTypeByAssetName(item.name, true);
+  const duration = sameType && room >= 0.5 && room < Math.min(sourceDuration, 10) ? room : undefined;
+
+  placeNewItem(trackId, time, item.name, { sourceDuration, dimensions, duration });
 };
 
 const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
@@ -5561,92 +5672,16 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
   if (transitionDataRaw) {
     try {
       const data = JSON.parse(transitionDataRaw);
-      const rect = timelineContainerRef.current!.getBoundingClientRect();
-      const scrollLeft = timelineContainerRef.current?.scrollLeft || 0;
-      const x = e.clientX - rect.left;
-      
+      // O segundo 0 é a borda esquerda da faixa, mesmo quando a transição é solta em cima de um clip
+      const area = e.currentTarget.closest('[data-track-area]')!.getBoundingClientRect();
+      const pair = junctionAt(trackId, (e.clientX - area.left) / pixelsPerSecond);
 
-      const calib2 = 2*(pixelsPerSecond - 10)/10
-      const calib = 20/calib2 
-      const dropTime = Math.max(0, ((x + scrollLeft) / pixelsPerSecond)- calib - 3);
-
-      // Clips nessa track ordenados por start
-      const trackClips = clips
-        .filter(c => Number(c.trackId) === Number(trackId))
-        .sort((a, b) => a.start - b.start);
-
-      // Achar par de clips onde dropTime está próximo da junção (end do A / start do B)
-      let foundLeft: Clip | null = null;
-      let foundRight: Clip | null = null;
-
-      /*
-      
-      for (let i = 0; i < trackClips.length - 1; i++) {
-        const clipA = trackClips[i];
-        const clipB = trackClips[i + 1];
-        const endA = clipA.start + clipA.duration;
-        const startB = clipB.start;
-        const gap = startB - endA;
-
-        if (gap > MAX_JUNCTION_GAP) continue;
-
-        console.log('[transition] passou')
-
-        // Ponto central da junção
-        const junction = (endA + startB) / 2;
-        const halfWindow = Math.max(clipA.duration, clipB.duration) * 0.5 + MAX_JUNCTION_GAP;
-
-        if (Math.abs(dropTime - junction) <= halfWindow) {
-          foundLeft = clipA;
-          foundRight = clipB;
-          junctionTime = endA; // usar o fim do clip esquerdo como ponto de referência
-          console.log('variaveis pra trasition', endA, junction)
-          break;
-        }
-
-
-      }
-      
-      
-      */
-
-
-      for (let i = 0; i < trackClips.length - 1; i++) 
-      {
-        const clipA = trackClips[i];
-        const clipB = trackClips[i + 1];
-        
-        if((clipA.start <=  dropTime) && (clipB.start >= dropTime) )
-        {
-          foundLeft = clipA;
-          foundRight = clipB;
-          const endA = clipA.start + clipA.duration;
-          const startB = clipB.start;
-          const gap = startB - endA;
-  
-          if (gap > MAX_JUNCTION_GAP) 
-          {
-            foundLeft = null;
-            foundRight = null;          
-            break;
-          }  
-
-          const junction = (endA + startB) / 2;
-          console.log('variaveis pra trasition', dropTime ,clipA, clipB, endA, junction)
-          break;
-        }  
-
-
-      }
-
-
-
-      if (!foundLeft || !foundRight) {
+      if (!pair) {
         setNotification({ message: 'Drop transition between two adjacent clips (max 400ms gap)', type: 'error' }); setTimeout(() => setNotification(null), 3000);
         return;
       }
 
-      addTransition(data.transitionId, foundLeft, foundRight);
+      addTransition(data.transitionId, pair[0], pair[1]);
 
       setNotification({ message: `Transition "${data.transitionId}" added`, type: 'success' }); setTimeout(() => setNotification(null), 3000);
     } catch (err) {
@@ -5681,64 +5716,7 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
     //console.log('chegou case 1')
 
     const assetName = e.dataTransfer.getData("assetName") || dragData.name;
-    const fontPath = e.dataTransfer.getData("fontPath"); // From handleDragStartText
-    
-    // Determine type: check dragData first, then asset name
-    const whatType = dragData?.type == 'text' ? 'text' : knowTypeByAssetName(assetName, true);
-
-
-
-
-    const assetNow = assets.find(a => a.name === assetName);
-    
-    // Setup durations: Text is effectively infinite, Media follows asset duration
-    const defaultDuration = whatType === 'text' ? 5 : (assetNow ? Math.min(assetNow.duration, 10) : 5);
-
-
-    const totalMaxDuration = whatType === 'text' ? 36000 : (assetNow ? assetNow.duration : 10);
-
-
-    
-
-
-
-    const isBusy = isSpaceOccupied(trackId, dropTime, defaultDuration, null);
-    const isWrongType = targetTrack?.type !== whatType;
-
-    if (!isBusy && !isWrongType) {
-
-     const newClip: Clip = {
-        id: crypto.randomUUID(),
-        name: whatType === 'text' ? "Text" : assetName,
-        start: dropTime,
-        duration: dragData?.duration || defaultDuration,
-        originalduration: dragData?.duration || defaultDuration,
-        beginmoment: dragData?.beginmoment || 0,
-        color: getRandomColor(),
-        trackId: trackId,
-        maxduration: totalMaxDuration,
-        dimensions: assetNow?.dimensions || null,
-        scale: 1,
-        type: whatType,
-        font: whatType === 'text' ? (dragData?.font || "SofiaRoughBlackInline") : null,
-        font_size: whatType === 'text' ? 14 : null,
-        font_shine: whatType === 'text' ? { size: 0, intensity: 0, color: null } : null,
-        font_stroke: whatType === 'text' ? { width: 0, color: '#000000' } : null,
-        font_color: '#ffffff'
-      };
-
-      setClips(prev => [...prev, newClip]);
-    } else {
-
-      // Create new track if occupied or type mismatch
-      if (whatType === 'text') {
-          // Special case for creating text on new track if needed
-          createClipOnNewTrack(dragData?.font || "Text", dropTime, 0, 10, 'text', dragData);
-
-      } else {
-          createClipOnNewTrack(assetName, dropTime, dragData?.beginmoment || 0, 10, null, dragData);
-      }
-    }
+    placeNewItem(trackId, dropTime, assetName, dragData);
   } 
   
   // --- CASE 2: MOVING EXISTING CLIPS ON TIMELINE ---
@@ -7372,12 +7350,30 @@ return (
         lockedTracks={tracks.filter(tr => tr.lock).map(tr => Number(tr.id))}
       />
 
+      <RadialItems
+        target={isRendering ? null : itemsTarget}
+        onClose={closeItems}
+        assets={assets}
+        availableFonts={availableFonts}
+        pixelsPerSecond={pixelsPerSecond}
+        currentProjectPath={currentProjectPath as string | null}
+        settingsFolder={settingsFolder}
+        formatTime={formatTime}
+        handleImportFile={handleImportFile}
+        loadAssets={loadAssets}
+        loadSystemFonts={loadSystemFonts}
+        showNotify={showNotify}
+        insertItem={insertItem}
+      />
+
         </main>
 
         {/* --- DYNAMIC TIMELINE SECTION --- */}
        <footer
           className={`bg-[#0c0c0c] border-t border-zinc-800 flex flex-col relative ${ isRendering ? 'opacity-40 pointer-events-none select-none' : ''}`}
           style={{ height: `${timelineHeight}px` }}
+          // Área sem faixas, embaixo delas
+          onDoubleClick={(e) => { if (e.target === e.currentTarget || e.target === timelineContainerRef.current) openItemsMenu(e, null); }}
         >
           {/* TOP RESIZER HANDLE */}
           <div 
@@ -7604,6 +7600,8 @@ return (
 
         {/* DROPS AREA: Where is the Clips stay */}
         <div 
+          data-track-area={track.id}
+          onDoubleClick={(e) => { if (e.target === e.currentTarget) openItemsMenu(e, track); }}
           onDragOver={handleDragOver}
           onDrop={(e) => { handleDropOnTimeline(e, track.id)}}
           onContextMenu={(e) => {
@@ -8518,48 +8516,16 @@ return (
 
             </motion.div>
           )})}
-        </div>
-      </div>
-    ))}
 
-
-    {/* ── TIMELINE TRANSITION OVERLAYS ──────────────────────────────────────── */}
-      {timelineTransitions.map(trans => {
-        const trackIndex = tracks.findIndex(t => t.id === trans.trackId);
-        if (trackIndex === -1) return null;
-
-
-        
-
-      // Na renderização do overlay, calcule o offset dinamicamente:
-
-
-        // linha 8002 — troca o +200 pelo valor real da ref
-
-        const width = (trans.durationLeft + trans.durationRight) * pixelsPerSecond;
-
-        const calib = pixelsPerSecond > 40 ?  (0.83 *pixelsPerSecond)  : pixelsPerSecond;
-        const calib2 =  pixelsPerSecond > 10 ?  0.75 * width : 0
-
-
-        const left = ((trans.junctionTime - trans.durationLeft) * pixelsPerSecond) + 200 + calib - calib2
-        const TRACK_HEIGHT = 64;
-        const TRACK_GAP = 4;
-        const RULER_H = 32;
-        const ids_order = order_tracks().map(t => t.id);
-
-        
-        const top = RULER_H + ids_order.indexOf(trans.trackId) * (TRACK_HEIGHT + TRACK_GAP) + 20;
-
-
-
-        //console.log('transitions: ', trans.junctionTime, top, ids_order.indexOf(track.id) )
-
-        return (
+          {/* Transições: dentro da faixa, com a mesma medida dos clips */}
+          {timelineTransitions.filter(trans => Number(trans.trackId) === Number(track.id)).map(trans => (
           <div
             key={trans.id}
-            className="absolute z-[55] test-trans"
-            style={{ top, left, width, height: TRACK_HEIGHT - 4 }}
+            className="absolute inset-y-0.5 z-[55]"
+            style={{
+              left: (trans.junctionTime - trans.durationLeft) * pixelsPerSecond,
+              width: (trans.durationLeft + trans.durationRight) * pixelsPerSecond,
+            }}
           >
             <div className="absolute inset-0 rounded-md bg-blue-500/20 border border-blue-400/60 pointer-events-none" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 pointer-events-none select-none">
@@ -8593,13 +8559,11 @@ return (
               ×
             </button>
           </div>
-        );
-      })}
+          ))}
+        </div>
+      </div>
+    ))}
 
-
-
-      
-      {/* ────────────────────────────────────────────────────────────────────────── */}
 
        {isBoxSelecting && (
           <div 
