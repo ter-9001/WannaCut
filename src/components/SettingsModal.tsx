@@ -127,6 +127,7 @@ export const SettingsModal: React.FC<Props> = ({
   { code: 'my', label: 'မြန်မာဘာသာ' },
   { code: 'ru', label: 'Русский' },
   { code: 'ko', label: '한국어' },
+  { code: 'ja', label: '日本語' },
   { code: 'bn', label: 'বাংলা' },
   { code: 'te', label: 'తెలుగు' },
   { code: 'mr', label: 'मराठी' },
@@ -144,6 +145,12 @@ export const SettingsModal: React.FC<Props> = ({
   { code: 'it', label: 'Italiano' },
   { code: 'nl', label: 'Nederlands' },
   { code: 'uk', label: 'Українська' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'fa', label: 'فارسی' },
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'th', label: 'ไทย' },
+  { code: 'ms', label: 'Bahasa Melayu' },
+  { code: 'pl', label: 'Polski' },
 ];
 
     const change = (code: string) => {

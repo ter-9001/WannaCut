@@ -12,6 +12,7 @@ import hi from './locales/hi.json';
 import my from './locales/my.json';
 import ru from './locales/ru.json';
 import ko from './locales/ko.json';
+import ja from './locales/ja.json';
 import bn from './locales/bn.json';
 import te from './locales/te.json';
 import mr from './locales/mr.json';
@@ -29,6 +30,12 @@ import co from './locales/co.json';
 import it from './locales/it.json';
 import nl from './locales/nl.json';
 import uk from './locales/uk.json';
+import ar from './locales/ar.json';
+import fa from './locales/fa.json';
+import tr from './locales/tr.json';
+import th from './locales/th.json';
+import ms from './locales/ms.json';
+import pl from './locales/pl.json';
 
 i18n
   .use(initReactI18next)
@@ -46,6 +53,7 @@ i18n
       my: { translation: my },
       ru: { translation: ru },
       ko: { translation: ko },
+      ja: { translation: ja },
       bn: { translation: bn },
       te: { translation: te },
       mr: { translation: mr },
@@ -63,13 +71,19 @@ i18n
       it: { translation: it },
       nl: { translation: nl },
       uk: { translation: uk },
+      ar: { translation: ar },
+      fa: { translation: fa },
+      tr: { translation: tr },
+      th: { translation: th },
+      ms: { translation: ms },
+      pl: { translation: pl },
     },
     lng: localStorage.getItem('lang') ?? 'en', // persiste escolha do usuário
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   });
 
-// O <html> acompanha o idioma: o CSS usa isso para o urdu (ver index.css).
+// O <html> acompanha o idioma: o CSS usa isso para árabe, persa e urdu (ver index.css).
 const setHtmlLang = (lang: string) => { document.documentElement.lang = lang; };
 setHtmlLang(i18n.language);
 i18n.on('languageChanged', setHtmlLang);
