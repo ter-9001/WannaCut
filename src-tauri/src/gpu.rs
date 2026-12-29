@@ -253,6 +253,18 @@ pub async fn set_ui_gpu(name: Option<String>, user_choice: bool) -> Result<Optio
     }
 }
 
+/// Encerra de uma vez o processo do WebKit que desenha a interface. Chamar só ao fechar
+/// o app: saindo sozinho, ele descarrega o driver da NVIDIA com threads de desenho ainda
+/// ativas, cai (SIGSEGV no libnvidia-eglcore) e o sistema mostra um aviso de erro.
+#[cfg(target_os = "linux")]
+pub fn end_web_process(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    use webkit2gtk::WebViewExt;
+    for window in app.webview_windows().values() {
+        let _ = window.with_webview(|webview| webview.inner().terminate_web_process());
+    }
+}
+
 /// Resposta do usuário ao teste. Se não funcionou, reabre o app no padrão.
 #[tauri::command]
 pub fn confirm_ui_gpu(app: tauri::AppHandle, works: bool) -> Result<(), String> {
@@ -262,6 +274,7 @@ pub fn confirm_ui_gpu(app: tauri::AppHandle, works: bool) -> Result<(), String> 
         linux::save(Some(&gpu))?;
         if !works {
             linux::clear_env();
+            end_web_process(&app);
             app.restart();
         }
     }

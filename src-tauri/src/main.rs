@@ -2883,6 +2883,14 @@ fn main() {
         .manage(ExportState(Mutex::new(None)))
         .manage(YtDlpPid(std::sync::atomic::AtomicU32::new(0)))
 
+        .on_window_event(|window, event| {
+            #[cfg(target_os = "linux")]
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                gpu::end_web_process(tauri::Manager::app_handle(window));
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = (window, event);
+        })
         .invoke_handler(tauri::generate_handler![
             proxy::prepare_preview_proxies,
             proxy::get_preview_proxy,

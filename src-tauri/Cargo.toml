@@ -54,3 +54,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_JobObjects",
     "Win32_System_Threading",
 ] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# A mesma do wry (não adiciona nada à compilação)
+webkit2gtk = { version = "2.0", features = ["v2_40"] }
