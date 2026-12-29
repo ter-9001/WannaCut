@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Yalnızca ses"
   },
+  "browser": {
+    "title": "Tarayıcı",
+    "addToProject": "Projeye ekle",
+    "open": "Aç",
+    "search": "Ara veya adres yaz",
+    "forward": "İleri",
+    "reload": "Yeniden yükle"
+  },
   "ytDownload": {
     "title": "YT İNDİRME",
     "urlPlaceholder": "Video URL'si...",
@@ -135,6 +143,7 @@
     "cancel": "İndirmeyi iptal et",
     "download": "İndir",
     "downloading": "İndiriliyor...",
+    "addAtCurrentTime": "Geçerli zamana ekle",
     "fetchMedia": "Medyayı getir"
   },
   "notify": {

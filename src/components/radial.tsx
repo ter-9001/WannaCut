@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 // ---------------------------------------------------------------------------
 
 export interface Rect { left: number; top: number; right: number; bottom: number }
-export interface RingOption { id: string; label: string; Icon: any }
+export interface RingOption { id: string; label: string; Icon: any; iconColor?: string }
 
 const RING = 240;            // diâmetro do menu
 const RING_SMALL = 0.6;      // escala dele ao lado da faixa
@@ -201,7 +201,7 @@ const Ring = ({ options, active, color, onPick, onClose, small }: {
         })}
       </svg>
 
-      {options.map(({ id, label, Icon }, i) => {
+      {options.map(({ id, label, Icon, iconColor }, i) => {
         const [x, y] = polar(77, -90 + i * size);
         return (
           // Gira ao contrário do menu, para o texto ficar sempre em pé.
@@ -212,7 +212,7 @@ const Ring = ({ options, active, color, onPick, onClose, small }: {
             initial={{ rotate: 220 }} animate={{ rotate: 0 }} transition={SPRING}
             onFocus={() => setHover(id)} onBlur={() => setHover(null)} onClick={() => onPick(id)}
           >
-            <Icon size={small ? 30 : 20} />
+            <Icon size={small ? 30 : 20} color={iconColor} />
             {small ? <span className="sr-only">{label}</span>
               : <span className="max-w-full truncate text-[10px] font-black uppercase tracking-tight">{label}</span>}
           </motion.button>

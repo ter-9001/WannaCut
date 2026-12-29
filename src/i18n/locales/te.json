@@ -126,6 +126,14 @@
     "video": "వీడియో",
     "audioOnly": "ఆడియో మాత్రమే"
   },
+  "browser": {
+    "title": "బ్రౌజర్",
+    "addToProject": "ప్రాజెక్ట్‌కు జోడించండి",
+    "open": "తెరవండి",
+    "search": "వెతకండి లేదా చిరునామా టైప్ చేయండి",
+    "forward": "ముందుకు",
+    "reload": "మళ్లీ లోడ్ చేయండి"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "వీడియో URL...",
@@ -135,6 +143,7 @@
     "cancel": "డౌన్‌లోడ్‌ను రద్దు చేయండి",
     "download": "డౌన్‌లోడ్",
     "downloading": "డౌన్‌లోడ్ అవుతోంది...",
+    "addAtCurrentTime": "ప్రస్తుత సమయంలో జోడించండి",
     "fetchMedia": "మీడియాను పొందండి"
   },
   "notify": {

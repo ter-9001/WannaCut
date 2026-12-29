@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Audio sahaja"
   },
+  "browser": {
+    "title": "Pelayar",
+    "addToProject": "Tambah pada projek",
+    "open": "Buka",
+    "search": "Cari atau taip alamat",
+    "forward": "Ke hadapan",
+    "reload": "Muat semula"
+  },
   "ytDownload": {
     "title": "MUAT TURUN YT",
     "urlPlaceholder": "URL video...",
@@ -135,6 +143,7 @@
     "cancel": "Batalkan muat turun",
     "download": "Muat turun",
     "downloading": "Sedang memuat turun...",
+    "addAtCurrentTime": "Tambah pada masa semasa",
     "fetchMedia": "Dapatkan media"
   },
   "notify": {

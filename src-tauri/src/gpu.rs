@@ -263,6 +263,36 @@ pub fn end_web_process(app: &tauri::AppHandle) {
     for window in app.webview_windows().values() {
         let _ = window.with_webview(|webview| webview.inner().terminate_web_process());
     }
+    kill_web_processes(&[]);
+}
+
+/// Processos de página do WebKit abertos por este app. Além do da interface, os sites do
+/// navegador embutido criam outros (service workers), que o WebView não sabe encerrar.
+#[cfg(target_os = "linux")]
+pub fn web_processes() -> Vec<i32> {
+    let me = std::process::id().to_string();
+    let Ok(entries) = std::fs::read_dir("/proc") else { return Vec::new() };
+    entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().to_str()?.parse::<i32>().ok())
+        .filter(|pid| {
+            // "pid (nome) estado pid_do_pai ..."
+            let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { return false };
+            let Some((head, tail)) = stat.rsplit_once(')') else { return false };
+            head.ends_with("(WebKitWebProces") && tail.split_whitespace().nth(1) == Some(me.as_str())
+        })
+        .collect()
+}
+
+/// Encerra de uma vez os processos de página, menos os de `keep`.
+#[cfg(target_os = "linux")]
+pub fn kill_web_processes(keep: &[i32]) {
+    for pid in web_processes() {
+        if !keep.contains(&pid) {
+            // Filho deste app: o número não é reaproveitado enquanto o app estiver aberto
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+        }
+    }
 }
 
 /// Resposta do usuário ao teste. Se não funcionou, reabre o app no padrão.

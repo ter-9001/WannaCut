@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Numme Ton"
   },
+  "browser": {
+    "title": "Browser",
+    "addToProject": "Zum Projekt hinzuefüege",
+    "open": "Ufmache",
+    "search": "Sueche oder Adrässe iigäh",
+    "forward": "Vorwärts",
+    "reload": "Neu lade"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "Video-URL...",
@@ -135,6 +143,7 @@
     "cancel": "Download àbbreche",
     "download": "Erunterlàde",
     "downloading": "Wurd erunterglàde...",
+    "addAtCurrentTime": "Bi dr aktuelle Zit iifüege",
     "fetchMedia": "Medium hole"
   },
   "notify": {

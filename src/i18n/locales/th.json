@@ -126,6 +126,14 @@
     "video": "วิดีโอ",
     "audioOnly": "เฉพาะเสียง"
   },
+  "browser": {
+    "title": "เบราว์เซอร์",
+    "addToProject": "เพิ่มในโปรเจกต์",
+    "open": "เปิด",
+    "search": "ค้นหาหรือพิมพ์ที่อยู่",
+    "forward": "ไปข้างหน้า",
+    "reload": "โหลดใหม่"
+  },
   "ytDownload": {
     "title": "ดาวน์โหลดจาก YT",
     "urlPlaceholder": "URL ของวิดีโอ...",
@@ -135,6 +143,7 @@
     "cancel": "ยกเลิกการดาวน์โหลด",
     "download": "ดาวน์โหลด",
     "downloading": "กำลังดาวน์โหลด...",
+    "addAtCurrentTime": "เพิ่มที่เวลาปัจจุบัน",
     "fetchMedia": "ดึงข้อมูลสื่อ"
   },
   "notify": {

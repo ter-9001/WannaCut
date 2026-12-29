@@ -56,5 +56,8 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# A mesma do wry (não adiciona nada à compilação)
+# As mesmas do wry (não adicionam nada à compilação)
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
+gtk = "0.18"
+javascriptcore-rs = "1.1"
+libc = "0.2"

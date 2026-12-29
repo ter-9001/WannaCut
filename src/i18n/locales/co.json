@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Solu audio"
   },
+  "browser": {
+    "title": "Navigatore",
+    "addToProject": "Aghjunghje à u prughjettu",
+    "open": "Apre",
+    "search": "Circà o scrive un indirizzu",
+    "forward": "Avanti",
+    "reload": "Ricaricà"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "URL di u video...",
@@ -135,6 +143,7 @@
     "cancel": "Annullà u scaricamentu",
     "download": "Scaricà",
     "downloading": "Scaricamentu...",
+    "addAtCurrentTime": "Aghjunghje à u tempu attuale",
     "fetchMedia": "ricuperà u media"
   },
   "notify": {

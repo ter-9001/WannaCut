@@ -126,6 +126,14 @@
     "video": "Vídeo",
     "audioOnly": "Somente áudio"
   },
+  "browser": {
+    "title": "Navegador",
+    "addToProject": "Adicionar ao projeto",
+    "open": "Abrir",
+    "search": "Pesquise ou digite um endereço",
+    "forward": "Avançar",
+    "reload": "Recarregar"
+  },
   "ytDownload": {
     "title": "DOWNLOAD DO YT",
     "urlPlaceholder": "URL do Vídeo...",
@@ -135,6 +143,7 @@
     "cancel": "Cancelar download",
     "download": "Baixar",
     "downloading": "Baixando...",
+    "addAtCurrentTime": "Adicionar no tempo atual",
     "fetchMedia": "buscar Mídia"
   },
   "notify": {

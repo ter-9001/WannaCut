@@ -126,6 +126,14 @@
     "video": "Видео",
     "audioOnly": "Только аудио"
   },
+  "browser": {
+    "title": "Браузер",
+    "addToProject": "Добавить в проект",
+    "open": "Открыть",
+    "search": "Поиск или адрес сайта",
+    "forward": "Вперёд",
+    "reload": "Обновить"
+  },
   "ytDownload": {
     "title": "ЗАГРУЗКА YT",
     "urlPlaceholder": "URL видео...",
@@ -135,6 +143,7 @@
     "cancel": "Отменить загрузку",
     "download": "Скачать",
     "downloading": "Загрузка...",
+    "addAtCurrentTime": "Добавить в текущее время",
     "fetchMedia": "получить медиа"
   },
   "notify": {

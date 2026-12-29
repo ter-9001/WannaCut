@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Audio lang"
   },
+  "browser": {
+    "title": "Browser",
+    "addToProject": "Idagdag sa proyekto",
+    "open": "Buksan",
+    "search": "Maghanap o mag-type ng address",
+    "forward": "Pasulong",
+    "reload": "I-reload"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "URL ng Video...",
@@ -135,6 +143,7 @@
     "cancel": "Kanselahin ang pag-download",
     "download": "I-download",
     "downloading": "Dina-download...",
+    "addAtCurrentTime": "Idagdag sa kasalukuyang oras",
     "fetchMedia": "kunin ang Media"
   },
   "notify": {

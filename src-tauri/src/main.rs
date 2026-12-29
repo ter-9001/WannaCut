@@ -58,6 +58,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
 
 mod audio_mix;
+mod browser;
 mod export_files;
 mod gpu;
 mod process;
@@ -1311,8 +1312,21 @@ async fn download_video(
     settings_folder: String,
     url: String,
     download_mode: String, // "video_best" | "video_1080" | "video_720" | "video_480" | "audio_mp3" | "audio_wav"
+    // Só o vídeo do link, mesmo que ele esteja dentro de uma playlist
+    single: Option<bool>,
     yt_pid: State<'_, YtDlpPid>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
+    // Devolve o nome do arquivo baixado: o yt-dlp o escreve neste arquivo ao terminar.
+    // (Pela saída dele, no Windows, acentos e emojis do título poderiam vir trocados.)
+    let name_file = std::env::temp_dir().join(format!("wannacut-ytdlp-{}.txt", std::process::id()));
+    let _ = fs::remove_file(&name_file);
+    let downloaded_name = || {
+        let text = fs::read_to_string(&name_file).unwrap_or_default();
+        let _ = fs::remove_file(&name_file);
+        let path = PathBuf::from(text.lines().next()?.trim());
+        path.file_name().map(|n| n.to_string_lossy().into_owned())
+    };
+
     let is_audio_only = download_mode.starts_with("audio_");
 
     
@@ -1378,6 +1392,12 @@ async fn download_video(
         }
         args.push("--newline".into());
         args.push("--progress".into());
+        args.push("--print-to-file".into());
+        args.push("after_move:filepath".into());
+        args.push(name_file.to_string_lossy().replace('%', "%%"));
+        if single.unwrap_or(false) {
+            args.push("--no-playlist".into());
+        }
         args.push("-o".into());
         args.push(format!("{}/%(title)s.%(ext)s", download_path.to_string_lossy()));
         args.push(url.clone());
@@ -1432,7 +1452,7 @@ async fn download_video(
 
     let output = run_download_with_progress(&bin_path, &app_handle)?;
     if output.status.success() {
-        return Ok("Download completed successfully".into());
+        return Ok(downloaded_name());
     }
 
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -1440,7 +1460,7 @@ async fn download_video(
         update_ytdlp(&bin_path).await?;
         let output_retry = run_download_with_progress(&bin_path, &app_handle)?;
         if output_retry.status.success() {
-            return Ok("Download successful after core update".into());
+            return Ok(downloaded_name());
         } else {
             let err_retry = String::from_utf8_lossy(&output_retry.stderr);
             return Err(format!("Falha persistente após update: {}", err_retry));
@@ -1920,26 +1940,35 @@ async fn extract_audio(project_path: String, file_name: String) -> Result<String
     let output_path = output_folder.join(&audio_file_name);
 
     // If audio is already extracted, skip to improve performance
-    if output_path.exists() {
+    if fs::metadata(&output_path).is_ok_and(|m| m.len() > 0) {
         return Ok(audio_file_name);
     }
 
+    // Grava com outro nome e só renomeia no fim: o editor já pode estar procurando este
+    // áudio, e um MP3 vazio ou pela metade deixava o clip mudo (ver getOrLoadAudioBuffer).
+    static EXTRACTION: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let number = EXTRACTION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let partial_path = output_folder.join(format!(".{}-{number}.part", std::process::id()));
+
     // FFmpeg Command: -i (input), -vn (no video), -acodec libmp3lame (audio codec)
     let status = process::command("ffmpeg")
-        .arg("-i")
+        .args(["-nostdin", "-y", "-i"])
         .arg(&video_path)
         .arg("-vn")
         .arg("-acodec")
         .arg("libmp3lame")
         .arg("-q:a")
         .arg("2") // High quality setting
-        .arg(&output_path)
+        .args(["-f", "mp3"])
+        .arg(&partial_path)
         .output()
         .map_err(|e| e.to_string())?;
 
     if status.status.success() {
+        fs::rename(&partial_path, &output_path).map_err(|e| e.to_string())?;
         Ok(audio_file_name)
     } else {
+        let _ = fs::remove_file(&partial_path);
         let error = String::from_utf8_lossy(&status.stderr);
         Err(format!("Error extracting audio: {}", error))
     }
@@ -2886,6 +2915,7 @@ fn main() {
         .on_window_event(|window, event| {
             #[cfg(target_os = "linux")]
             if let tauri::WindowEvent::CloseRequested { .. } = event {
+                browser::end();
                 gpu::end_web_process(tauri::Manager::app_handle(window));
             }
             #[cfg(not(target_os = "linux"))]
@@ -2935,6 +2965,11 @@ fn main() {
             gpu::pick_export_encoder,
             gpu::set_ui_gpu,
             gpu::confirm_ui_gpu,
+            browser::browser_open,
+            browser::browser_bounds,
+            browser::browser_navigate,
+            browser::browser_action,
+            browser::browser_save_image,
             read_settings_file,
             save_settings_file,
             init_settings_structure,

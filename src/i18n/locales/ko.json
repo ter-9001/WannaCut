@@ -126,6 +126,14 @@
     "video": "비디오",
     "audioOnly": "오디오만"
   },
+  "browser": {
+    "title": "브라우저",
+    "addToProject": "프로젝트에 추가",
+    "open": "열기",
+    "search": "검색 또는 주소 입력",
+    "forward": "앞으로",
+    "reload": "새로고침"
+  },
   "ytDownload": {
     "title": "YT 다운로드",
     "urlPlaceholder": "비디오 URL...",
@@ -135,6 +143,7 @@
     "cancel": "다운로드 취소",
     "download": "다운로드",
     "downloading": "다운로드 중...",
+    "addAtCurrentTime": "현재 시간에 추가",
     "fetchMedia": "미디어 가져오기"
   },
   "notify": {

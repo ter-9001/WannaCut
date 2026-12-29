@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
-import { Check, Copy, Download, Film, Image as ImageIcon, Loader2, MoreHorizontal, Music, Pause, Play, Scissors, Search, Type, X } from 'lucide-react';
+import { Check, Copy, Download, Film, Globe, Image as ImageIcon, Loader2, MoreHorizontal, Music, Pause, Play, Scissors, Search, Type, X } from 'lucide-react';
 import {
   CloudFontPreviewStyles, formatDuration, getLicenseKind,
   type FreesoundSound, type LicenseFilter, type PexelsItem, type PexelsPhoto, type PexelsVideo,
 } from './ItensAside';
 import { AddCard, Empty, RadialShell, useHoles } from './radial';
+import { BROWSER_BLUE, browserAvailable } from './BrowserPanel';
 
 // ---------------------------------------------------------------------------
 // Itens em menu circular: abre com dois cliques em uma área vazia da timeline.
@@ -44,6 +45,8 @@ interface Props {
   insertItem: (item: NewItem, target: ItemsTarget) => Promise<void>;
   /** Abre o arquivo no monitor de subclips. */
   openSubclip: (name: string) => void;
+  /** Divide a tela com o navegador. */
+  openBrowser: () => void;
 }
 
 type SectionId = 'media' | 'sound' | 'images' | 'text';
@@ -501,6 +504,7 @@ const Overlay = (props: Props & { target: ItemsTarget }) => {
     { id: 'sound', label: t('sidebar.audio'), Icon: Music },
     { id: 'images', label: t('sidebar.images'), Icon: ImageIcon },
     { id: 'text', label: t('sidebar.tabs.Text'), Icon: Type },
+    ...(browserAvailable ? [{ id: 'browser', label: t('browser.title'), Icon: Globe, iconColor: BROWSER_BLUE }] : []),
   ];
 
   const row = holes.target;
@@ -512,7 +516,10 @@ const Overlay = (props: Props & { target: ItemsTarget }) => {
   return (
     <RadialShell
       title={t('sidebar.importMedia')} color={color} x={x} anchor={area} size={holes} sharp={row ? [row] : []}
-      options={options} section={section} onSection={(id: SectionId) => { if (!busy) setSection(id); }} onClose={close} panelKey={String(section)}
+      options={options} section={section} onSection={(id: SectionId | 'browser') => {
+        if (busy) return;
+        if (id === 'browser') { close(); props.openBrowser(); } else setSection(id);
+      }} onClose={close} panelKey={String(section)}
       marker={
         // Onde o item vai entrar
         <div aria-hidden className="absolute w-0.5 -translate-x-1/2 transition-colors" style={{ left: x, top: area.top, height: area.bottom - area.top, background: color, boxShadow: `0 0 10px ${color}` }}>

@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Hanya audio"
   },
+  "browser": {
+    "title": "Peramban",
+    "addToProject": "Tambahkan ke proyek",
+    "open": "Buka",
+    "search": "Cari atau ketik alamat",
+    "forward": "Maju",
+    "reload": "Muat ulang"
+  },
   "ytDownload": {
     "title": "UNDUH YT",
     "urlPlaceholder": "URL Video...",
@@ -135,6 +143,7 @@
     "cancel": "Batalkan unduhan",
     "download": "Unduh",
     "downloading": "Mengunduh...",
+    "addAtCurrentTime": "Tambahkan di waktu saat ini",
     "fetchMedia": "ambil Media"
   },
   "notify": {

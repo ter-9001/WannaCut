@@ -126,6 +126,14 @@
     "video": "व्हिडिओ",
     "audioOnly": "फक्त ऑडिओ"
   },
+  "browser": {
+    "title": "ब्राउझर",
+    "addToProject": "प्रोजेक्टमध्ये जोडा",
+    "open": "उघडा",
+    "search": "शोधा किंवा पत्ता लिहा",
+    "forward": "पुढे",
+    "reload": "पुन्हा लोड करा"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "व्हिडिओ URL...",
@@ -135,6 +143,7 @@
     "cancel": "डाउनलोड रद्द करा",
     "download": "डाउनलोड",
     "downloading": "डाउनलोड होत आहे...",
+    "addAtCurrentTime": "सध्याच्या वेळी जोडा",
     "fetchMedia": "मीडिया आणा"
   },
   "notify": {

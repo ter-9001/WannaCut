@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Doar audio"
   },
+  "browser": {
+    "title": "Browser",
+    "addToProject": "Adaugă la proiect",
+    "open": "Deschide",
+    "search": "Caută sau scrie o adresă",
+    "forward": "Înainte",
+    "reload": "Reîncarcă"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "URL video...",
@@ -135,6 +143,7 @@
     "cancel": "Anulează descărcarea",
     "download": "Descarcă",
     "downloading": "Se descarcă...",
+    "addAtCurrentTime": "Adaugă la timpul curent",
     "fetchMedia": "preia media"
   },
   "notify": {

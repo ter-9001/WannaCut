@@ -126,6 +126,14 @@
     "video": "Відео",
     "audioOnly": "Лише аудіо"
   },
+  "browser": {
+    "title": "Браузер",
+    "addToProject": "Додати до проєкту",
+    "open": "Відкрити",
+    "search": "Пошук або адреса сайту",
+    "forward": "Вперед",
+    "reload": "Оновити"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "URL відео...",
@@ -135,6 +143,7 @@
     "cancel": "Скасувати завантаження",
     "download": "Завантажити",
     "downloading": "Завантаження...",
+    "addAtCurrentTime": "Додати на поточний час",
     "fetchMedia": "отримати медіа"
   },
   "notify": {

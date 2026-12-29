@@ -126,6 +126,14 @@
     "video": "视频",
     "audioOnly": "仅音频"
   },
+  "browser": {
+    "title": "浏览器",
+    "addToProject": "添加到项目",
+    "open": "打开",
+    "search": "搜索或输入网址",
+    "forward": "前进",
+    "reload": "重新加载"
+  },
   "ytDownload": {
     "title": "YT 下载",
     "urlPlaceholder": "视频网址...",
@@ -135,6 +143,7 @@
     "cancel": "取消下载",
     "download": "下载",
     "downloading": "下载中...",
+    "addAtCurrentTime": "添加到当前时间",
     "fetchMedia": "获取媒体"
   },
   "notify": {

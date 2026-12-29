@@ -126,6 +126,14 @@
     "video": "ویدیو",
     "audioOnly": "فقط صدا"
   },
+  "browser": {
+    "title": "مرورگر",
+    "addToProject": "افزودن به پروژه",
+    "open": "باز کردن",
+    "search": "جستجو یا نوشتن نشانی",
+    "forward": "جلو",
+    "reload": "بارگذاری دوباره"
+  },
   "ytDownload": {
     "title": "دانلود از YT",
     "urlPlaceholder": "نشانی ویدیو...",
@@ -135,6 +143,7 @@
     "cancel": "لغو دانلود",
     "download": "دانلود",
     "downloading": "در حال دانلود...",
+    "addAtCurrentTime": "افزودن در زمان فعلی",
     "fetchMedia": "دریافت رسانه"
   },
   "notify": {

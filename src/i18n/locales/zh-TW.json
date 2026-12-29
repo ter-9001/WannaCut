@@ -126,6 +126,14 @@
     "video": "影片",
     "audioOnly": "僅音訊"
   },
+  "browser": {
+    "title": "瀏覽器",
+    "addToProject": "加入專案",
+    "open": "開啟",
+    "search": "搜尋或輸入網址",
+    "forward": "下一頁",
+    "reload": "重新載入"
+  },
   "ytDownload": {
     "title": "YT 下載",
     "urlPlaceholder": "影片網址...",
@@ -135,6 +143,7 @@
     "cancel": "取消下載",
     "download": "下載",
     "downloading": "下載中...",
+    "addAtCurrentTime": "加入到目前時間",
     "fetchMedia": "取得媒體"
   },
   "notify": {

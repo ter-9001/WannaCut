@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Chỉ âm thanh"
   },
+  "browser": {
+    "title": "Trình duyệt",
+    "addToProject": "Thêm vào dự án",
+    "open": "Mở",
+    "search": "Tìm kiếm hoặc nhập địa chỉ",
+    "forward": "Tiến",
+    "reload": "Tải lại"
+  },
   "ytDownload": {
     "title": "TẢI YT",
     "urlPlaceholder": "URL Video...",
@@ -135,6 +143,7 @@
     "cancel": "Hủy tải xuống",
     "download": "Tải xuống",
     "downloading": "Đang tải xuống...",
+    "addAtCurrentTime": "Thêm tại thời điểm hiện tại",
     "fetchMedia": "lấy Media"
   },
   "notify": {

@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Son hepken"
   },
+  "browser": {
+    "title": "Merdeer",
+    "addToProject": "Ouzhpennañ d'ar raktres",
+    "open": "Digeriñ",
+    "search": "Klask pe skrivañ ur chomlec'h",
+    "forward": "War-raok",
+    "reload": "Adkargañ"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "URL ar video...",
@@ -135,6 +143,7 @@
     "cancel": "Nullañ ar pellgargañ",
     "download": "Pellgargañ",
     "downloading": "O pellgargañ...",
+    "addAtCurrentTime": "Ouzhpennañ d'an amzer red",
     "fetchMedia": "tapout ar media"
   },
   "notify": {

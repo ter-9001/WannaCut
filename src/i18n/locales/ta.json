@@ -126,6 +126,14 @@
     "video": "வீடியோ",
     "audioOnly": "ஆடியோ மட்டும்"
   },
+  "browser": {
+    "title": "உலாவி",
+    "addToProject": "திட்டத்தில் சேர்",
+    "open": "திற",
+    "search": "தேடவும் அல்லது முகவரியை உள்ளிடவும்",
+    "forward": "முன்னே",
+    "reload": "மீண்டும் ஏற்று"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "வீடியோ URL...",
@@ -135,6 +143,7 @@
     "cancel": "பதிவிறக்கத்தை ரத்துசெய்",
     "download": "பதிவிறக்கு",
     "downloading": "பதிவிறக்குகிறது...",
+    "addAtCurrentTime": "தற்போதைய நேரத்தில் சேர்",
     "fetchMedia": "மீடியாவைப் பெறு"
   },
   "notify": {

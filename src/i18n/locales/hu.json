@@ -126,6 +126,14 @@
     "video": "Videó",
     "audioOnly": "Csak hang"
   },
+  "browser": {
+    "title": "Böngésző",
+    "addToProject": "Hozzáadás a projekthez",
+    "open": "Megnyitás",
+    "search": "Keresés vagy cím beírása",
+    "forward": "Előre",
+    "reload": "Újratöltés"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "Videó URL-je...",
@@ -135,6 +143,7 @@
     "cancel": "Letöltés megszakítása",
     "download": "Letöltés",
     "downloading": "Letöltés...",
+    "addAtCurrentTime": "Hozzáadás az aktuális időponthoz",
     "fetchMedia": "média lekérése"
   },
   "notify": {

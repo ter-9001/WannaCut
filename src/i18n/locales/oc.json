@@ -126,6 +126,14 @@
     "video": "Vidèo",
     "audioOnly": "Àudio solament"
   },
+  "browser": {
+    "title": "Navegador",
+    "addToProject": "Apondre al projècte",
+    "open": "Dobrir",
+    "search": "Cercar o picar una adreça",
+    "forward": "Avant",
+    "reload": "Recargar"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "URL de la vidèo...",
@@ -135,6 +143,7 @@
     "cancel": "Anullar lo telecargament",
     "download": "Telecargar",
     "downloading": "Telecargament...",
+    "addAtCurrentTime": "Apondre al temps actual",
     "fetchMedia": "recuperar lo mèdia"
   },
   "notify": {

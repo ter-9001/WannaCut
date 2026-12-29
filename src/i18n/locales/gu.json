@@ -126,6 +126,14 @@
     "video": "વિડિયો",
     "audioOnly": "ફક્ત ઑડિયો"
   },
+  "browser": {
+    "title": "બ્રાઉઝર",
+    "addToProject": "પ્રોજેક્ટમાં ઉમેરો",
+    "open": "ખોલો",
+    "search": "શોધો અથવા સરનામું લખો",
+    "forward": "આગળ",
+    "reload": "ફરી લોડ કરો"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "વિડિયો URL...",
@@ -135,6 +143,7 @@
     "cancel": "ડાઉનલોડ રદ કરો",
     "download": "ડાઉનલોડ",
     "downloading": "ડાઉનલોડ થઈ રહ્યું છે...",
+    "addAtCurrentTime": "વર્તમાન સમયે ઉમેરો",
     "fetchMedia": "મીડિયા મેળવો"
   },
   "notify": {

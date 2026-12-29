@@ -84,6 +84,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { PropertiesAside } from '@/components/PropertiesAside';
 import { RadialProperties } from '@/components/RadialProperties';
 import { RadialItems, type ItemsTarget, type NewItem } from '@/components/RadialItems';
+import { BrowserPanel, type BrowserItem } from './components/BrowserPanel';
 import { ItensAside } from './components/ItensAside';
 import { ShortcutsModal, DEFAULT_SHORTCUTS } from './components/ShortcutsModal';
 import type { ShortcutEntry } from './components/ShortcutsModal';
@@ -571,6 +572,9 @@ export default function App() {
   const [projectName, setProjectName] = useState("My Awesome Project");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [downloadMode, setDownloadMode] = useState<string>("video_best");
+  const [addDownloadAtPlayhead, setAddDownloadAtPlayhead] = useState(false);
+  // Tempo da agulha quando o download começou (null = não vai para a timeline)
+  const [downloadAt, setDownloadAt] = useState<number | null>(null);
   const [playheadPos, setPlayheadPos] = useState(0);
   const [projects, setProjects] = useState<Project[]>([]);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
@@ -1193,6 +1197,11 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
   // Menu circular de itens: ponto vazio da timeline com dois cliques
   const [itemsTarget, setItemsTarget] = useState<ItemsTarget | null>(null);
   const closeItems = useCallback(() => setItemsTarget(null), []);
+  // Navegador: divide a tela com o preview, no lugar dos painéis laterais
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const [browserWidth, setBrowserWidth] = useState(() => Math.round(window.innerWidth / 2));
+  const [browserPending, setBrowserPending] = useState(0);
+  const isResizingBrowser = useRef(false);
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
   const [isAssetDeleteConfirmOpen, setIsAssetDeleteConfirmOpen] = useState(false);
 
@@ -1934,14 +1943,19 @@ useEffect(() => {
     // Redimensionar Source Monitor
     if (isResizingSource.current) {
       // Calculamos a largura baseada na distância entre o mouse e o fim da sidebar
-      const newWidth = Math.max(200, Math.min(600, e.clientX - sidebarWidth));
+      const newWidth = Math.max(200, Math.min(600, e.clientX - (browserOpen ? browserWidth : sidebarWidth)));
       setSourceWidth(newWidth);
+    }
+
+    if (isResizingBrowser.current) {
+      setBrowserWidth(Math.max(360, Math.min(window.innerWidth - 360, e.clientX)));
     }
   };
 
   const handleMouseUp = () => {
     isResizingSidebar.current = false;
     isResizingSource.current = false;
+    isResizingBrowser.current = false;
     document.body.style.cursor = 'default';
   };
 
@@ -1951,7 +1965,7 @@ useEffect(() => {
     window.removeEventListener('mousemove', handleMouseMove);
     window.removeEventListener('mouseup', handleMouseUp);
   };
-}, [sidebarWidth]); // Adicione sidebarWidth como dependência para cálculo preciso
+}, [sidebarWidth, browserOpen, browserWidth]); // Adicione sidebarWidth como dependência para cálculo preciso
 
 //show what audios to play in audio preview
 const updateAudio = (time: number = currentTime) => {
@@ -5388,24 +5402,78 @@ const openProject = async (path: string) => {
   // --- EDITOR HANDLERS ---
 
 
-  const handleYoutubeDownload = async () => {
-    if (!youtubeUrl || !currentProjectPath) return;
-    setIsDownloading(true);
-    setDownloadYTprogress(0);
-    showNotify(t('notify.downloading'), "success");
-    try {
-      await invoke('download_video', { projectPath: currentProjectPath, settingsFolder: settingsFolder, url: youtubeUrl, downloadMode });
-      showNotify(t('notify.downloadComplete'), "success");
+  // Leva o arquivo já baixado para a biblioteca e, se `at` tiver um tempo, para a timeline
+  const finishDownload = async (fileName: string | null, at: number | null, projectPath: String) => {
+    // Outro projeto foi aberto durante o download: o arquivo fica no projeto em que foi pedido
+    if (editorRef.current.projectPath !== projectPath) return;
+    await loadAssets();
+    if (at === null || !fileName) return;
+    const media = await readMedia(fileName);
+    // Um download demora: vale a timeline de agora, e não a do clique
+    const editor = editorRef.current;
+    if (editor.projectPath === projectPath) editor.placeAtTime(fileName, at, media);
+  };
+
+  // O yt-dlp baixa um vídeo por vez; os próximos esperam a vez aqui
+  const youtubeQueue = useRef<Promise<void>>(Promise.resolve());
+
+  const downloadYoutube = (url: string, at: number | null, single: boolean, onDone?: () => void) => {
+    const projectPath = currentProjectPath;
+    if (!projectPath) return Promise.resolve();
+    const run = async () => {
+      setDownloadAt(at);
+      setIsDownloading(true);
+      setDownloadYTprogress(0);
+      showNotify(t('notify.downloading'), "success");
+      try {
+        const fileName = await invoke<string | null>('download_video', { projectPath, settingsFolder: settingsFolder, url, downloadMode, single });
+        showNotify(t('notify.downloadComplete'), "success");
+        onDone?.();
+        setDownloadYTprogress(0);
+        await finishDownload(fileName, at, projectPath);
+      } catch (e) {
+        if (String(e) === '__CANCELLED__') return; // o botão de cancelar já avisou
+        if (onDone) alert(e)
+        showNotify(t('notify.ytdlpError'), "error");
+      } finally {
+        setIsDownloading(false);
+        setDownloadYTprogress(0);
+        setDownloadAt(null);
+      }
+    };
+    youtubeQueue.current = youtubeQueue.current.then(run);
+    return youtubeQueue.current;
+  };
+
+  const handleYoutubeDownload = () => {
+    if (!youtubeUrl) return;
+    const at = addDownloadAtPlayhead ? Math.max(0, currentTimeRef.current || 0) : null;
+    downloadYoutube(youtubeUrl, at, at !== null, () => {
       setIsImportModalOpen(false);
       setYoutubeUrl("");
-      setDownloadYTprogress(0);
-      await loadAssets();
+    });
+  };
+
+  // ── NAVEGADOR ────────────────────────────────────────────────────────────
+  // Imagem ou vídeo escolhido em uma página
+  const addFromBrowser = async (item: BrowserItem) => {
+    const projectPath = currentProjectPath;
+    if (!projectPath) return;
+    const at = item.at ? Math.max(0, currentTimeRef.current || 0) : null;
+    setBrowserPending(n => n + 1);
+    try {
+      if (item.kind === 'youtube') {
+        await downloadYoutube(item.url, at, true);
+      } else {
+        const fileName = await invoke<string>('browser_save_image', { projectPath, url: item.url, fallback: item.fallback ?? null, page: item.page, title: item.title });
+        await finishDownload(fileName, at, projectPath);
+        showNotify(t('notify.downloadComplete'), "success");
+      }
     } catch (e) {
-      alert(e)
-      showNotify(t('notify.ytdlpError'), "error");
+      console.error('browser_save_image:', e);
+      showNotify(t('notify.downloadFailed'), "error");
     } finally {
-      setIsDownloading(false);
-      setDownloadYTprogress(0);
+      setBrowserPending(n => n - 1);
     }
   };
 
@@ -5708,6 +5776,32 @@ const openItemsMenu = (e: React.MouseEvent, track: Tracks | null) => {
   setItemsTarget({ trackId: track?.id ?? null, trackType: track?.type ?? null, time, x: e.clientX, y: e.clientY });
 };
 
+// Um asset recém-baixado ainda não tem as medidas na lista: lê do arquivo
+const readMedia = async (name: string) => {
+  const asset = assets.find(a => a.name === name);
+  const path = `${currentProjectPath}/videos/${name}`;
+  const type = knowTypeByAssetName(name);
+  const [sourceDuration, dimensions] = await Promise.all([
+    type === 'image' ? 10 : invoke<{ duration: number }>('get_duration', { path }).then(m => m.duration).catch(() => asset?.duration ?? 10),
+    type === 'audio' ? null : asset?.dimensions ?? invoke<Position>('get_asset_dimensions', { path }).catch(() => null),
+  ]);
+  return { sourceDuration, dimensions };
+};
+
+// Coloca o arquivo inteiro a partir de um instante, na primeira faixa do tipo dele com
+// espaço livre. Se nenhuma tiver, cria outra.
+const placeAtTime = (name: string, time: number, media: Awaited<ReturnType<typeof readMedia>>) => {
+  const type = knowTypeByAssetName(name, true);
+  const track = order_tracks().find(tr => !tr.lock && tr.type === type && !isSpaceOccupied(tr.id, time, media.sourceDuration));
+  saveHistory(clips, assets, tracks);
+  setDeleteClipId(null); // sobra de um arraste cancelado apagaria aquele clip
+  placeNewItem(track?.id ?? null, time, name, { ...media, duration: media.sourceDuration });
+};
+
+// Estado atual do editor, para tarefas que terminam muito depois do clique
+const editorRef = useRef({ projectPath: null as String | null, placeAtTime });
+editorRef.current = { projectPath: isProjectLoaded ? currentProjectPath : null, placeAtTime };
+
 const insertItem = async (item: NewItem, { trackId, time }: ItemsTarget) => {
   saveHistory(clips, assets, tracks);
   if (item.kind === 'text') {
@@ -5715,14 +5809,7 @@ const insertItem = async (item: NewItem, { trackId, time }: ItemsTarget) => {
     return;
   }
 
-  // Um asset recém-baixado ainda não tem as medidas na lista: lê do arquivo
-  const asset = assets.find(a => a.name === item.name);
-  const path = `${currentProjectPath}/videos/${item.name}`;
-  const type = knowTypeByAssetName(item.name);
-  const [sourceDuration, dimensions] = await Promise.all([
-    type === 'image' ? 10 : invoke<{ duration: number }>('get_duration', { path }).then(m => m.duration).catch(() => asset?.duration ?? 10),
-    type === 'audio' ? null : asset?.dimensions ?? invoke<Position>('get_asset_dimensions', { path }).catch(() => null),
-  ]);
+  const { sourceDuration, dimensions } = await readMedia(item.name);
 
   // Entre dois clips, entra só o pedaço que cabe no espaço clicado
   const next = clips.filter(c => c.trackId === trackId && c.start >= time).sort((a, b) => a.start - b.start)[0];
@@ -6820,7 +6907,7 @@ return (
         {/* Editor Header */}
         <header className="h-12 border-b border-zinc-800 flex items-center justify-between px-4 bg-[#111] z-10 shadow-md">
           <div className="flex items-center gap-4">
-            <button onClick={() => {setIsPlaying(false); resetPreview(); closeSourceMonitor(); setIsSetupOpen(true); setIsProjectLoaded(false)}} className="text-zinc-500 hover:text-white text-[10px] font-bold">{t('header.back')}</button>
+            <button onClick={() => {setIsPlaying(false); resetPreview(); closeSourceMonitor(); setBrowserOpen(false); setIsSetupOpen(true); setIsProjectLoaded(false)}} className="text-zinc-500 hover:text-white text-[10px] font-bold">{t('header.back')}</button>
             <h1 className="text-[11px] font-black uppercase text-white tracking-widest">{projectName}</h1>
           </div>
           <div className="flex items-center gap-3">
@@ -6847,6 +6934,19 @@ return (
         <main className="flex-1 flex overflow-hidden min-h-0">
           
           
+          {browserOpen && (
+            <BrowserPanel
+              width={browserWidth}
+              onResizeStart={() => { isResizingBrowser.current = true; document.body.style.cursor = 'col-resize'; }}
+              onClose={() => setBrowserOpen(false)}
+              onAdd={addFromBrowser}
+              pending={browserPending}
+              progress={isDownloading ? DownloadYTprogress : null}
+            />
+          )}
+
+          {/* Com o navegador aberto, os painéis laterais só ficam escondidos: não perdem o estado */}
+          <div className={browserOpen ? 'hidden' : 'contents'}>
           <ItensAside 
             sidebarWidth={sidebarWidth}
             typeofclip = {knowTypeOfFirstSelectedClip() }
@@ -6879,6 +6979,7 @@ return (
             settingsFolder = {settingsFolder}
             showNotify={showNotify}
           />
+          </div>
 
 <div id="twopreview" className="flex-1 flex overflow-hidden min-h-0 bg-[#050505]">
 
@@ -7408,6 +7509,7 @@ return (
 
 </div>
 
+      <div className={browserOpen ? 'hidden' : 'contents'}>
       <PropertiesAside 
       selectedClipIds={selectedClipIds}
       clips={clips}
@@ -7423,6 +7525,7 @@ return (
       removeEffectFromClip = {removeEffectFromClip}
       isRendering = {isRendering}
     />
+      </div>
 
       <RadialProperties
         target={isRendering ? null : radialTarget}
@@ -7460,6 +7563,7 @@ return (
         showNotify={showNotify}
         insertItem={insertItem}
         openSubclip={openSubclip}
+        openBrowser={() => setBrowserOpen(true)}
       />
 
         </main>
@@ -8853,6 +8957,16 @@ return (
                 ))}
               </div>
             </div>
+
+            {/* Vai direto para a timeline, no tempo da agulha */}
+            <label className={`flex items-center gap-3 mb-5 px-4 py-3 rounded-xl border transition-all
+              ${addDownloadAtPlayhead ? 'bg-red-700/20 border-red-600/60 text-red-400' : 'bg-white/[0.02] border-white/5 text-zinc-400 hover:border-zinc-600'}
+              ${isDownloading ? 'opacity-50' : 'cursor-pointer'}`}>
+              <input type="checkbox" className="accent-red-600" checked={addDownloadAtPlayhead} disabled={isDownloading}
+                onChange={(e) => setAddDownloadAtPlayhead(e.target.checked)} />
+              <span className="flex-1 text-xs font-bold">{t('ytDownload.addAtCurrentTime')}</span>
+              <span className="text-[10px] font-mono">{formatTime(downloadAt ?? currentTime)}</span>
+            </label>
 
             {/* Download button with progress */}
             <div className="relative mb-4">

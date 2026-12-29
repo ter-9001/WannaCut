@@ -126,6 +126,14 @@
     "video": "Video",
     "audioOnly": "Alleen audio"
   },
+  "browser": {
+    "title": "Browser",
+    "addToProject": "Toevoegen aan project",
+    "open": "Openen",
+    "search": "Zoek of typ een adres",
+    "forward": "Vooruit",
+    "reload": "Vernieuwen"
+  },
   "ytDownload": {
     "title": "YT DOWNLOAD",
     "urlPlaceholder": "Video-URL...",
@@ -135,6 +143,7 @@
     "cancel": "Download annuleren",
     "download": "Downloaden",
     "downloading": "Downloaden...",
+    "addAtCurrentTime": "Toevoegen op huidige tijd",
     "fetchMedia": "media ophalen"
   },
   "notify": {
