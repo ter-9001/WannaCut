@@ -1726,6 +1726,16 @@ const isRendering = renderingProjects.some(
   r => r.projectName === projectName && r.renderStatus === 'rendering'
 );
 
+// Um player por vez: o preview e o monitor do subclip não tocam juntos, e os dois
+// param quando a exportação começa.
+useEffect(() => { if (isPlaying) setIsPlaying2(false); }, [isPlaying]);
+useEffect(() => { if (isPlaying2) setIsPlaying(false); }, [isPlaying2]);
+useEffect(() => {
+  if (!isRendering) return;
+  setIsPlaying(false);
+  setIsPlaying2(false);
+}, [isRendering]);
+
 
 
 // Exportações em andamento, por projeto. `finished` resolve quando ela parou de verdade.
