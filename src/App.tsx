@@ -499,6 +499,31 @@ export function remapKeyframesToSpeed(
   return result;
 }
 
+const speedPointsOf = (keyframes?: { speed?: { time: number; value: any }[] }): SpeedKf[] =>
+  (keyframes?.speed ?? [])
+    .map(kf => ({ time: kf.time, value: Number(kf.value) }))
+    .sort((a, b) => a.time - b.time);
+
+/**
+ * Troca os keyframes de velocidade de um clip. Ele continua mostrando o MESMO trecho do
+ * arquivo (`originalduration` segundos a partir de `beginmoment`): só muda o tempo que
+ * esse trecho ocupa na timeline, até o limite de `maxAllowed` (o próximo clip da faixa).
+ */
+export function applySpeed<T extends { duration: number; originalduration: number; keyframes?: any }>(
+  clip: T, speed: any[], maxAllowed: number
+): T {
+  // Sem velocidade, o trecho é exatamente o que está na timeline. Projetos antigos podem
+  // ter clips cortados com o `originalduration` de antes do corte.
+  const originalduration = clip.keyframes?.speed?.length ? clip.originalduration : clip.duration;
+  const points = speedPointsOf({ speed });
+  return {
+    ...clip,
+    originalduration,
+    keyframes: remapKeyframesToSpeed({ ...clip.keyframes, speed }, points),
+    duration: Math.min(mediaToCompositionTime(originalduration, points), maxAllowed),
+  };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -3408,11 +3433,13 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
     const asset = assets.find(a => a.name === clip.name);
     const isImage = asset?.type === 'image';
 
-    const noKeyframesSpeed = (!clip.keyframes?.speed) || (clip.keyframes?.speed?.length == 0)
+    // Com velocidade, os segundos da timeline não são os segundos do arquivo
+    const speedPoints = speedPointsOf(clip.keyframes);
+    const mediaUsed = compositionToMediaTime(clip.duration, speedPoints);
 
     if (side === 'right') {
       // If it's an image, the limit is only the next clip. If it's video, it's the end of the file.
-      const remainingAssetTime = isImage ? Infinity : (clip.maxduration - (clip.beginmoment + clip.duration));
+      const remainingAssetTime = isImage ? Infinity : mediaToCompositionTime(clip.maxduration - clip.beginmoment, speedPoints) - clip.duration;
       
       const maxPossibleExpansion = Math.min(
         remainingAssetTime, 
@@ -3425,7 +3452,7 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
       return { 
         ...clip, 
         duration: clip.duration + addedDuration,
-        originalduration: noKeyframesSpeed ? clip.duration + addedDuration : clip.originalduration
+        originalduration: compositionToMediaTime(clip.duration + addedDuration, speedPoints)
 
       };
 
@@ -3433,7 +3460,7 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
       // LEFT SIDE (Trimming start)
       const maxRetractionTimeline = clip.start - minStart;
       // If it's an image, it can expand left infinitely (until the previous clip)
-      const maxRetractionAsset = isImage ? Infinity : clip.beginmoment;
+      const maxRetractionAsset = isImage ? Infinity : mediaToCompositionTime(mediaUsed + clip.beginmoment, speedPoints) - clip.duration;
 
       const maxLeftExpansion = Math.min(maxRetractionTimeline, maxRetractionAsset);
 
@@ -3442,12 +3469,14 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
       // Prevent shrinking too much (minimum 0.1s duration)
       if (safeDelta > clip.duration - 0.1) safeDelta = clip.duration - 0.1;
 
+      const mediaLeft = compositionToMediaTime(clip.duration - safeDelta, speedPoints);
+
       return {
         ...clip,
         start: clip.start + safeDelta,
         duration: clip.duration - safeDelta,
-        originalduration: noKeyframesSpeed ? clip.duration - safeDelta : clip.originalduration,
-        beginmoment: isImage ? 0 : clip.beginmoment + safeDelta
+        originalduration: mediaLeft,
+        beginmoment: isImage ? 0 : Math.max(0, clip.beginmoment + mediaUsed - mediaLeft)
       };
     }
   }));
@@ -3842,6 +3871,48 @@ const seekTo = (newTime: number) => {
      * 3. Only split without selection if exactly ONE clip is found under the playhead.
      */
 
+// Corta um clip no tempo `at` da timeline. Usado por todas as formas de dividir.
+const splitClipAt = (clip: Clip, at: number): [Clip, Clip] => {
+  const offset = at - clip.start;
+  const speedPoints = speedPointsOf(clip.keyframes);
+  // Quanto do ARQUIVO já passou até o corte: com velocidade, difere do tempo de timeline
+  const mediaAtCut = compositionToMediaTime(offset, speedPoints);
+  const mediaUsed = compositionToMediaTime(clip.duration, speedPoints);
+
+  // Os keyframes do 2º pedaço passam a contar a partir do corte. Se nenhum cair em 0, um
+  // novo guarda o valor que o clip tinha ali, para nada mudar na imagem.
+  const keyframes: any = clip.keyframes && { ...clip.keyframes };
+  for (const key of Object.keys(keyframes ?? {})) {
+    const list = keyframes[key];
+    if (!Array.isArray(list) || list.length === 0) continue;
+    const shifted = [...list]
+      .sort((a: any, b: any) => a.time - b.time)
+      .filter((kf: any) => kf.time >= offset)
+      .map((kf: any) => ({
+        ...kf,
+        time: kf.time - offset,
+        ...(key !== 'speed' ? { originalTime: compositionToMediaTime(kf.time, speedPoints) - mediaAtCut } : {}),
+      }));
+    if (shifted.length === 0 || shifted[0].time > 0) {
+      shifted.unshift({ id: crypto.randomUUID(), time: 0, value: getInterpolatedValueWithFades(at, clip, key as any) });
+    }
+    keyframes[key] = shifted;
+  }
+
+  return [
+    { ...clip, duration: offset, originalduration: mediaAtCut },
+    {
+      ...clip,
+      id: crypto.randomUUID(),
+      start: at,
+      duration: clip.duration - offset,
+      originalduration: mediaUsed - mediaAtCut,
+      beginmoment: clip.beginmoment + mediaAtCut,
+      keyframes,
+    },
+  ];
+};
+
 const handleSplit = () => {
   const playheadTime = currentTimeRef.current ? currentTimeRef.current : 0;
 
@@ -3880,74 +3951,7 @@ const handleSplit = () => {
 
   saveHistory(clips, assets);
 
-  // --- TIME CALCULATION LOGIC ---
-
-  // How much time has passed from the start of the CLIP on the timeline until the needle...
-
-  const timeOffsetFromClipStart = playheadTime - targetClip.start;
-
-  // Curva de velocidade do clip ORIGINAL, em tempo relativo ao início do clip
-  // (é o mesmo referencial usado por compositionToMediaTime/getAssetTimeAtTimelineTime).
-  const originalSpeedKfs = (targetClip.keyframes?.speed || [])
-    .map((kf: any) => ({ time: kf.time, value: Number(kf.value) }));
-
-  // Quanto tempo de MÍDIA (arquivo fonte) já foi consumido até o ponto de corte.
-  // Só é igual a timeOffsetFromClipStart quando speed === 1 o tempo todo — com
-  // speed ramp, o tempo de timeline e o tempo de mídia divergem, e usar o valor
-  // linear aqui é o que fazia o 2º subclip começar deslocado (B+x em vez de B).
-  const mediaTimeElapsedAtCut = compositionToMediaTime(timeOffsetFromClipStart, originalSpeedKfs);
-
-  // Re-base TODOS os arrays de keyframes (speed, opacity, zoom, position,
-  // rotation3d, mask.*) pro novo início do subclip 2 — tempo 0 passa a ser o
-  // ponto de corte. Sem isso, os keyframes continuam "datados" em relação ao
-  // início do clip original (A), mas o motor de render mede tempo relativo a
-  // partir do novo `start` (B), desalinhando toda a curva.
-  const rebaseKeyframesForSecondPart = (keyframes: any) => {
-    if (!keyframes) return keyframes;
-    const result: any = {};
-    for (const key of Object.keys(keyframes)) {
-      const arr = keyframes[key];
-      if (!Array.isArray(arr) || arr.length === 0) { result[key] = arr; continue; }
-
-      const shifted = [...arr]
-        .sort((a: any, b: any) => a.time - b.time)
-        .map((kf: any) => ({ ...kf, time: kf.time - timeOffsetFromClipStart }))
-        .filter((kf: any) => kf.time >= 0);
-
-      // Se nenhum keyframe sobrou em time=0 (todos ficaram "no passado" antes
-      // do corte, ou o primeiro remanescente é > 0), insere um keyframe
-      // sintético com o valor exatamente interpolado no ponto de corte, pra
-      // preservar o valor visual instantâneo no início do subclip 2.
-      if (shifted.length === 0 || shifted[0].time > 0) {
-        const valueAtCut = getInterpolatedValueWithFades(playheadTime, targetClip, key as any);
-        shifted.unshift({ time: 0, value: valueAtCut });
-      }
-
-      result[key] = shifted;
-    }
-    return result;
-  };
-
-  // Part One: maintains the original beginning moment, but shortens the duration.
-  const firstClip: Clip = { 
-    ...targetClip, 
-    duration: timeOffsetFromClipStart 
-  };
-// Second part:
-// - The start point on the timeline is the needle position.
-// - The duration is what remained of the original clip.
-// - The new begin moment is the original + the MEDIA time we "travel" within
-//   the clip (speed-aware, not a linear assumption).
-  new Promise(resolve => setTimeout(resolve, 1));
-
-  const secondClip: Clip = { 
-    ...targetClip, 
-    id: crypto.randomUUID(), 
-    start: playheadTime, 
-    duration: targetClip.duration - timeOffsetFromClipStart,
-    beginmoment: targetClip.beginmoment + mediaTimeElapsedAtCut,
-    keyframes: rebaseKeyframesForSecondPart(targetClip.keyframes),
-  };
+  const [firstClip, secondClip] = splitClipAt(targetClip, playheadTime);
 
   setClips(prev => [
     ...prev.filter(c => c.id !== targetClip!.id),
@@ -4709,12 +4713,14 @@ const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginm
 
           //console.log('maxduration in new trakc set to ', duration )
           
+          const clipDuration = subclipDuration ?? (deleteClip ? deleteClip.duration : duration ? duration : 10);
+
           const newClip: Clip = {
             id: newClipId,
             name: type ==='text' ? 'Text' : assetName,
             start: dropTime,
-            duration: subclipDuration ?? (deleteClip ? deleteClip.duration : duration ? duration : 10),
-            originalduration: subclipDuration ?? duration,
+            duration: clipDuration,
+            originalduration: clipDuration,
             color: getRandomColor(),
             trackId: newTrackId,
             maxduration: typeOriginal == 'text' ? 36000 :  duration ? duration : 10,
@@ -5592,24 +5598,7 @@ const openProject = async (path: string) => {
     clips.forEach(clip => {
         // If chick is in the playhead we divide it
         if (playheadTime > clip.start && playheadTime < (clip.start + clip.duration)) {
-            const firstPartDuration = playheadTime - clip.start;
-            const secondPartDuration = clip.duration - firstPartDuration;
-
-            const firstClip: Clip = { 
-                ...clip, 
-                duration: firstPartDuration 
-            };
-
-               
-            const secondClip: Clip = { 
-                ...clip, 
-                id: crypto.randomUUID(), 
-                start: playheadTime, 
-                duration: secondPartDuration,
-                beginmoment: clip.beginmoment + firstPartDuration
-            };
-
-            processedClips.push(firstClip, secondClip);
+            processedClips.push(...splitClipAt(clip, playheadTime));
         } else {
             // If it is not in playhead, keep the file
             processedClips.push(clip);
@@ -6113,53 +6102,14 @@ const getMaxDurationForClip = (targetClip: Clip, allClips: Clip[]): number => {
 };
 // ─────────────────────────────────────────────────────────────────────────────
 
-// ─── handleSpeedKeyframeChange ────────────────────────────────────────────────
-// Called whenever speed keyframes change on the selected clip.
-// 1. Remaps all other keyframes so they stay anchored to their originalTime.
-// 2. Recalculates clip.duration so the clip block on the timeline reflects
-//    how much composition time the footage occupies at the new speed curve.
-//    The new duration is capped at the free space before the next clip.
-//
-// Formula:
-//   newDuration = min(mediaToCompositionTime(originalduration, speedKfs), maxAllowed)
-//
-// i.e. "how long does the original footage take to play through this speed curve?"
-const handleSpeedKeyframeChange = (clip: Clip) => {
-  const speedKfs = clip.keyframes?.speed;
-  if (!speedKfs || speedKfs.length === 0) return;
-
-  // Build a clean SpeedKf[] from the speed keyframe array
-  const speedPoints = speedKfs
-    .map(kf => ({ time: kf.time, value: Number(kf.value) }))
-    .sort((a, b) => a.time - b.time);
-
-  setClips(prev => prev.map(c => {
-    if (c.id !== clip.id) return c;
-    if (!c.keyframes) return c;
-
-    // Remap other keyframes
-    const remapped = remapKeyframesToSpeed(c.keyframes, speedPoints);
-
-    // Recalculate composition duration from originalduration (media time)
-    const uncappedDuration = mediaToCompositionTime(c.originalduration, speedPoints);
-
-    // Cap to the free space before the next clip on the same track
-    const maxAllowed = getMaxDurationForClip(c, prev);
-    const newDuration = Math.min(uncappedDuration, maxAllowed);
-
-    return { ...c, keyframes: remapped, duration: newDuration };
-  }));
-};
-// ─────────────────────────────────────────────────────────────────────────────
-
 // NOTA: useEffect de recálculo de duration ao trocar seleção foi removido.
 // Ele disparava sempre que `selectedClipIds[0]` mudava para um clip com
 // keyframes de speed diferentes do clip selecionado anteriormente (já que a
 // dependência era o JSON.stringify desses keyframes), recalculando a duration
 // mesmo sem nenhuma edição real — o que fazia o clip "esticar" visualmente ao
 // simplesmente clicar nele. O recálculo de duration já é feito nos pontos
-// corretos, onde o speed é de fato alterado: handleKeyframeDrag, deleteKeyframe
-// e addKeyframe (todos chamam handleSpeedKeyframeChange diretamente).
+// corretos, onde o speed é de fato alterado: handleKeyframeDrag, deleteKeyframe,
+// addKeyframe e updateKeyframes (todos usam applySpeed).
 
 
 
@@ -6323,13 +6273,12 @@ const updateKeyframes = (
   const updatedKeyframes = { ...safeKeyframes, [type]: updatedTypeArray };
 
   setClips((prev) =>
-    prev.map((c) => (c.id === clip.id ? { ...c, keyframes: updatedKeyframes } : c))
+    prev.map((c) => {
+      if (c.id !== clip.id) return c;
+      if (type === 'speed') return applySpeed(c, updatedTypeArray, getMaxDurationForClip(c, prev));
+      return { ...c, keyframes: updatedKeyframes };
+    })
   );
-
-  // 4. Gatilhos de processamento pesado (Ex: Recalcular Speed Ramp no Rust/Backend)
-  if (type === 'speed') {
-    handleSpeedKeyframeChange({ ...clip, keyframes: updatedKeyframes });
-  }
 };
 
 
@@ -6400,19 +6349,9 @@ const addKeyframe = (e: React.MouseEvent, clipId: string) => {
           : time
       };
 
-      const updatedClip = {
-        ...c,
-        keyframes: {
-          ...c.keyframes,
-          [kfView]: [...currentKfs, newKeyframe].sort((a: Keyframe, b: Keyframe) => a.time - b.time)
-        }
-      };
-
-      if (kfView === 'speed') {
-        setTimeout(() => handleSpeedKeyframeChange(updatedClip), 0);
-      }
-
-      return updatedClip;
+      const kfs = [...currentKfs, newKeyframe].sort((a: Keyframe, b: Keyframe) => a.time - b.time);
+      if (kfView === 'speed') return applySpeed(c, kfs, getMaxDurationForClip(c, prev));
+      return { ...c, keyframes: { ...c.keyframes, [kfView]: kfs } };
     });
   });
 };
@@ -6498,16 +6437,7 @@ const handleKeyframeDrag = (
 
       const updatedKeyframes = { ...c.keyframes, [view]: kfs };
 
-      // If a speed KF was dragged, remap all other KFs immediately and update duration
-      if (view === 'speed') {
-        const speedPoints = kfs.map(k => ({ time: k.time, value: Number(k.value) }));
-        const remapped = remapKeyframesToSpeed(updatedKeyframes, speedPoints);
-        const uncappedDuration = mediaToCompositionTime(c.originalduration, speedPoints);
-        // Cap to the free space before the next clip on the same track
-        const maxAllowed = getMaxDurationForClip(c, prev);
-        const newDuration = Math.min(uncappedDuration, maxAllowed);
-        return { ...c, keyframes: remapped, duration: newDuration };
-      }
+      if (view === 'speed') return applySpeed(c, kfs, getMaxDurationForClip(c, prev));
 
       return {
         ...c,
@@ -6540,20 +6470,7 @@ const deleteKeyframe = (clipId: string, kfId: string, view: string) => {
       [view]: filteredKfs
     };
 
-    // If a speed KF was deleted, remap all other KFs and update duration
-    if (view === 'speed') {
-      const speedPoints = (filteredKfs as Keyframe[]).map(k => ({ time: k.time, value: Number(k.value) }));
-
-      // If no speed KFs remain, duration reverts to originalduration (speed = 1x throughout)
-      if (speedPoints.length === 0) {
-        const clearedKeyframes = { ...updatedKeyframes, speed: [] };
-        return { ...c, keyframes: clearedKeyframes, duration: c.originalduration };
-      }
-
-      const remapped = remapKeyframesToSpeed(updatedKeyframes, speedPoints);
-      const newDuration = mediaToCompositionTime(c.originalduration, speedPoints);
-      return { ...c, keyframes: remapped, duration: newDuration };
-    }
+    if (view === 'speed') return applySpeed(c, filteredKfs as Keyframe[], getMaxDurationForClip(c, prev));
 
     return { ...c, keyframes: updatedKeyframes };
   }));
