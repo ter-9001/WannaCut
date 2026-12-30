@@ -57,6 +57,32 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 
 
 
+/// Botões da janela (fechar, minimizar, maximizar) no lado e na ordem do sistema.
+///
+/// No Wayland a barra de título é do próprio app, e o tao a cria com a ordem fixa à
+/// direita. Sem ordem definida, o GTK usa a do sistema e acompanha as mudanças dela.
+#[cfg(target_os = "linux")]
+fn follow_system_buttons(app: &AppHandle) {
+    use gtk::prelude::*;
+    use tauri::Manager;
+    for window in app.webview_windows().values() {
+        let Ok(window) = window.gtk_window() else { continue };
+        let header = window
+            .titlebar()
+            .and_then(|bar| bar.downcast::<gtk::EventBox>().ok())
+            .and_then(|bar| bar.child())
+            .and_then(|bar| bar.downcast::<gtk::HeaderBar>().ok());
+        let Some(header) = header else { continue }; // X11: a barra é do sistema
+        header.set_decoration_layout(None);
+        // O tao volta a fixar a ordem quando a janela muda de "redimensionável"
+        header.connect_decoration_layout_notify(|header| {
+            if header.decoration_layout().is_some() {
+                header.set_decoration_layout(None);
+            }
+        });
+    }
+}
+
 mod audio_mix;
 mod browser;
 mod export_files;
@@ -2912,6 +2938,13 @@ fn main() {
         .manage(ExportState(Mutex::new(None)))
         .manage(YtDlpPid(std::sync::atomic::AtomicU32::new(0)))
 
+        .setup(|app| {
+            #[cfg(target_os = "linux")]
+            follow_system_buttons(app.handle());
+            #[cfg(not(target_os = "linux"))]
+            let _ = app;
+            Ok(())
+        })
         .on_window_event(|window, event| {
             #[cfg(target_os = "linux")]
             if let tauri::WindowEvent::CloseRequested { .. } = event {
