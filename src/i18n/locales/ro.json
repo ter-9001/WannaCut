@@ -132,7 +132,14 @@
     "open": "Deschide",
     "search": "Caută sau scrie o adresă",
     "forward": "Înainte",
-    "reload": "Reîncarcă"
+    "reload": "Reîncarcă",
+    "newTab": "Filă nouă",
+    "closeTab": "Închide fila",
+    "addShortcut": "Adaugă scurtătură",
+    "removeShortcut": "Elimină scurtătura",
+    "onOpen": "La deschiderea browserului",
+    "previousTabs": "Filele anterioare",
+    "onlyThumbnail": "S-a putut salva doar previzualizarea la rezoluție mică"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

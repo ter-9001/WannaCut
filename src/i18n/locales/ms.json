@@ -132,7 +132,14 @@
     "open": "Buka",
     "search": "Cari atau taip alamat",
     "forward": "Ke hadapan",
-    "reload": "Muat semula"
+    "reload": "Muat semula",
+    "newTab": "Tab baharu",
+    "closeTab": "Tutup tab",
+    "addShortcut": "Tambah pintasan",
+    "removeShortcut": "Alih keluar pintasan",
+    "onOpen": "Apabila membuka pelayar",
+    "previousTabs": "Tab sebelumnya",
+    "onlyThumbnail": "Hanya pratonton resolusi rendah dapat disimpan"
   },
   "ytDownload": {
     "title": "MUAT TURUN YT",

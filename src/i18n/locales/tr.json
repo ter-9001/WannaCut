@@ -132,7 +132,14 @@
     "open": "Aç",
     "search": "Ara veya adres yaz",
     "forward": "İleri",
-    "reload": "Yeniden yükle"
+    "reload": "Yeniden yükle",
+    "newTab": "Yeni sekme",
+    "closeTab": "Sekmeyi kapat",
+    "addShortcut": "Kısayol ekle",
+    "removeShortcut": "Kısayolu kaldır",
+    "onOpen": "Tarayıcı açıldığında",
+    "previousTabs": "Önceki sekmeler",
+    "onlyThumbnail": "Yalnızca düşük çözünürlüklü önizleme kaydedilebildi"
   },
   "ytDownload": {
     "title": "YT İNDİRME",

@@ -132,7 +132,14 @@
     "open": "খুলুন",
     "search": "খুঁজুন বা ঠিকানা লিখুন",
     "forward": "সামনে",
-    "reload": "পুনরায় লোড করুন"
+    "reload": "পুনরায় লোড করুন",
+    "newTab": "নতুন ট্যাব",
+    "closeTab": "ট্যাব বন্ধ করুন",
+    "addShortcut": "শর্টকাট যোগ করুন",
+    "removeShortcut": "শর্টকাট সরান",
+    "onOpen": "ব্রাউজার খোলার সময়",
+    "previousTabs": "আগের ট্যাবগুলি",
+    "onlyThumbnail": "শুধু কম রেজোলিউশনের প্রিভিউ সংরক্ষণ করা গেছে"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

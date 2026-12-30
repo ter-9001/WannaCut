@@ -25,25 +25,91 @@
     return id && /^[\w-]{6,20}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
   };
 
+  const web = (url) => (url && /^https?:/.test(url) ? url : null);
+  const isThumb = (url) => /^data:/.test(url) || /^https?:\/\/encrypted-tbn\d*\.gstatic\.com\//.test(url);
+  /** Um link de resultado do Google Imagens: traz a imagem original e a página dela. */
+  const googleResult = (href) => {
+    const url = href && parse(href);
+    const image = url && web(url.searchParams.get('imgurl') || url.searchParams.get('mediaurl'));
+    return image ? { url: image, source: web(url.searchParams.get('imgrefurl')) } : null;
+  };
+
+  /** O Google mostra só miniaturas (encrypted-tbn...): acha a imagem de onde ela veio. */
+  const behindThumb = (img) => {
+    const src = img.currentSrc || img.src;
+    const box = img.getBoundingClientRect();
+    const ids = new Set();
+    // Imagem ampliada: a original fica sobreposta à miniatura, às vezes ainda carregando
+    for (let el = img.parentElement, n = 0; el && n < 4; el = el.parentElement, n++) {
+      for (const other of el.querySelectorAll('img')) {
+        const r = other.getBoundingClientRect();
+        const same = Math.abs(r.left + r.width / 2 - box.left - box.width / 2) < 12 && Math.abs(r.top + r.height / 2 - box.top - box.height / 2) < 12;
+        const hidden = !r.width && img.alt && other.alt === img.alt;
+        if (other !== img && (same || hidden) && web(other.src) && !isThumb(other.src)) return { url: other.src, source: web(other.closest('a')?.href) };
+      }
+    }
+    for (let el = img, n = 0; el && el !== document.body && n < 12; el = el.parentElement, n++) {
+      for (const name of ['docid', 'tbnid']) if (el.dataset?.[name]) ids.add(el.dataset[name]);
+      const found = new Map([...el.querySelectorAll('a[href*="imgurl="]')].map((a) => googleResult(a.href)).filter(Boolean).map((r) => [r.url, r]));
+      if (found.size === 1) return [...found.values()][0];
+      if (found.size > 1) break;
+    }
+    const mine = (href) => { const q = parse(href)?.searchParams; return q && (ids.has(q.get('docid')) || ids.has(q.get('tbnid'))); };
+    for (const a of ids.size ? document.querySelectorAll('a[href*="imgurl="]') : []) if (mine(a.href)) return googleResult(a.href);
+    // Os dados da página listam cada miniatura seguida da original: ["mini",a,l],["original",a,l]
+    const plain = (text) => text.replace(/\\u([\da-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\x([\da-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\//g, '/');
+    const keys = [...ids].map((id) => `"${id}"`);
+    if (/^http/.test(src)) keys.push((src.match(/[?&]q=(tbn:[^&]+)/) || [])[1] || src);
+    for (const script of keys.length ? document.scripts : []) {
+      if (!script.textContent.includes('encrypted-tbn')) continue;
+      const text = plain(script.textContent);
+      for (const key of keys) {
+        for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, at + 1)) {
+          const m = text.slice(Math.max(0, at - 80), at + 1500).match(/\["https:\/\/encrypted-tbn[^"]*",\d+,\d+\]\s*,\s*\["(https?:\/\/[^"]+)",\d+,\d+/);
+          if (m) return { url: m[1], source: null };
+        }
+      }
+    }
+    return googleResult(location.href);
+  };
+
+  /** Endereços de prévia de sites conhecidos → a versão grande do mesmo arquivo. */
+  const enlarge = (href) => {
+    const url = parse(href);
+    if (!url || !web(url.href)) return href;
+    if (/(^|\.)(bing\.com|bing\.net)$/.test(url.hostname) && /^\/th/.test(url.pathname)) {
+      const id = url.searchParams.get('id');
+      return `${url.origin}${url.pathname}${id ? `?id=${encodeURIComponent(id)}` : ''}`;
+    }
+    if (url.hostname === 'upload.wikimedia.org') return href.replace(/\/thumb(\/.+)\/[^/]+$/, '$1');
+    if (url.hostname === 'i.pinimg.com') return href.replace(/\/\d+x(\d+(_RS)?)?\//, '/originals/');
+    if (url.hostname === 'pbs.twimg.com' && url.searchParams.has('name')) { url.searchParams.set('name', 'orig'); return url.href; }
+    return href;
+  };
+
   /** A maior versão conhecida da imagem; as buscas mostram só uma miniatura. */
   const fullImage = (img, link) => {
-    const url = link && parse(link.href);
-    const original = url && (url.searchParams.get('imgurl') || url.searchParams.get('mediaurl'));
-    if (original && /^https?:/.test(original)) return original;
+    const result = link && googleResult(link.href);
+    if (result) return result;
     try {
       const bing = img.closest('a[m]');
-      const media = bing && JSON.parse(bing.getAttribute('m')).murl;
-      if (media && /^https?:/.test(media)) return media;
+      const media = bing && JSON.parse(bing.getAttribute('m'));
+      if (web(media?.murl)) return { url: media.murl, source: web(media.purl) };
     } catch { /* não é o Bing */ }
     const src = parse(img.currentSrc || img.src);
-    if (src && /(^|\.)duckduckgo\.com$/.test(src.hostname) && src.searchParams.get('u')) return src.searchParams.get('u');
+    if (src && isThumb(src.href)) {
+      const original = behindThumb(img);
+      if (original) return original;
+    }
+    if (src && /(^|\.)duckduckgo\.com$/.test(src.hostname) && src.searchParams.get('u')) return { url: enlarge(src.searchParams.get('u')) };
     let best = null, size = 0;
     for (const set of [img.srcset, ...[...(img.closest('picture')?.querySelectorAll('source') || [])].map((s) => s.srcset)]) {
       for (const m of (set || '').matchAll(/(\S+)\s+([\d.]+)[wx](?:,|$)/g)) {
         if (+m[2] > size) { size = +m[2]; best = m[1]; }
       }
     }
-    return best ? parse(best)?.href : src?.href;
+    const url = best ? parse(best)?.href : src?.href;
+    return url ? { url: enlarge(url) } : null;
   };
 
   /** O que existe no ponto clicado: um vídeo do YouTube, uma imagem ou nada. */
@@ -78,9 +144,9 @@
     const title = (img.alt || link?.title || document.title || '').trim();
     const video_url = youtubeUrl(link?.href);
     if (video_url) return { kind: 'youtube', url: video_url, title };
-    const url = fullImage(img, link);
+    const full = fullImage(img, link);
     const shown = img.currentSrc || img.src;
-    return url ? { kind: 'image', url, fallback: shown === url ? null : shown, title } : null;
+    return full ? { kind: 'image', url: full.url, source: full.source, fallback: shown === full.url ? null : shown, title } : null;
   };
 
   const close = () => { menu?.remove(); menu = null; };
@@ -106,7 +172,7 @@
       b.onclick = (e) => { if (!e.isTrusted) return; close(); action(); };
       box.append(b);
     };
-    const send = (at) => window.webkit.messageHandlers.wannacut.postMessage(JSON.stringify({ ...item, at, page: location.href }));
+    const send = (at) => window.webkit.messageHandlers.wannacut.postMessage(JSON.stringify({ ...item, at, page: item.source || location.href }));
     add(LABELS.add, () => send(false), true);
     add(LABELS.addAt, () => send(true), true);
     // O clique que o menu tomou da página: seguir o link, ampliar a imagem...

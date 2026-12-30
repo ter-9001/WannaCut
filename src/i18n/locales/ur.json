@@ -132,7 +132,14 @@
     "open": "کھولیں",
     "search": "تلاش کریں یا پتا لکھیں",
     "forward": "آگے",
-    "reload": "دوبارہ لوڈ کریں"
+    "reload": "دوبارہ لوڈ کریں",
+    "newTab": "نیا ٹیب",
+    "closeTab": "ٹیب بند کریں",
+    "addShortcut": "شارٹ کٹ شامل کریں",
+    "removeShortcut": "شارٹ کٹ ہٹائیں",
+    "onOpen": "براؤزر کھولنے پر",
+    "previousTabs": "پچھلے ٹیبز",
+    "onlyThumbnail": "صرف کم ریزولوشن والا پیش منظر محفوظ ہو سکا"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

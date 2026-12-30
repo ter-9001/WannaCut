@@ -132,7 +132,14 @@
     "open": "उघडा",
     "search": "शोधा किंवा पत्ता लिहा",
     "forward": "पुढे",
-    "reload": "पुन्हा लोड करा"
+    "reload": "पुन्हा लोड करा",
+    "newTab": "नवीन टॅब",
+    "closeTab": "टॅब बंद करा",
+    "addShortcut": "शॉर्टकट जोडा",
+    "removeShortcut": "शॉर्टकट काढा",
+    "onOpen": "ब्राउझर उघडताना",
+    "previousTabs": "मागील टॅब",
+    "onlyThumbnail": "फक्त कमी रिझोल्यूशनचे पूर्वावलोकन जतन करता आले"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

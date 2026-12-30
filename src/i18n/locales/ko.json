@@ -132,7 +132,14 @@
     "open": "열기",
     "search": "검색 또는 주소 입력",
     "forward": "앞으로",
-    "reload": "새로고침"
+    "reload": "새로고침",
+    "newTab": "새 탭",
+    "closeTab": "탭 닫기",
+    "addShortcut": "바로가기 추가",
+    "removeShortcut": "바로가기 삭제",
+    "onOpen": "브라우저를 열 때",
+    "previousTabs": "이전 탭",
+    "onlyThumbnail": "저해상도 미리보기만 저장할 수 있었습니다"
   },
   "ytDownload": {
     "title": "YT 다운로드",

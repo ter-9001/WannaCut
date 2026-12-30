@@ -132,7 +132,14 @@
     "open": "Digeriñ",
     "search": "Klask pe skrivañ ur chomlec'h",
     "forward": "War-raok",
-    "reload": "Adkargañ"
+    "reload": "Adkargañ",
+    "newTab": "Ivinell nevez",
+    "closeTab": "Serriñ an ivinell",
+    "addShortcut": "Ouzhpennañ ur berradenn",
+    "removeShortcut": "Dilemel ar berradenn",
+    "onOpen": "Pa vez digoret ar merdeer",
+    "previousTabs": "Ivinelloù kent",
+    "onlyThumbnail": "N’eus bet gallet enrollañ nemet ar rakwel izel e spisder"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

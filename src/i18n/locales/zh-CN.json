@@ -132,7 +132,14 @@
     "open": "打开",
     "search": "搜索或输入网址",
     "forward": "前进",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "newTab": "新标签页",
+    "closeTab": "关闭标签页",
+    "addShortcut": "添加快捷方式",
+    "removeShortcut": "移除快捷方式",
+    "onOpen": "打开浏览器时",
+    "previousTabs": "上次的标签页",
+    "onlyThumbnail": "只能保存低分辨率预览图"
   },
   "ytDownload": {
     "title": "YT 下载",

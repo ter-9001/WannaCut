@@ -132,7 +132,14 @@
     "open": "Ufmache",
     "search": "Sueche oder Adrässe iigäh",
     "forward": "Vorwärts",
-    "reload": "Neu lade"
+    "reload": "Neu lade",
+    "newTab": "Neue Tab",
+    "closeTab": "Tab zuemache",
+    "addShortcut": "Verchnüpfig hinzuefüege",
+    "removeShortcut": "Verchnüpfig entferne",
+    "onOpen": "Bim Ufmache vom Browser",
+    "previousTabs": "Vorherigi Tabs",
+    "onlyThumbnail": "Nume d Vorschau i tüüfer Uflösig het chönne gspeicheret werde"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

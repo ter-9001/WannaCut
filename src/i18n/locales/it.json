@@ -132,7 +132,14 @@
     "open": "Apri",
     "search": "Cerca o scrivi un indirizzo",
     "forward": "Avanti",
-    "reload": "Ricarica"
+    "reload": "Ricarica",
+    "newTab": "Nuova scheda",
+    "closeTab": "Chiudi scheda",
+    "addShortcut": "Aggiungi scorciatoia",
+    "removeShortcut": "Rimuovi scorciatoia",
+    "onOpen": "All’apertura del browser",
+    "previousTabs": "Schede precedenti",
+    "onlyThumbnail": "È stato possibile salvare solo l’anteprima a bassa risoluzione"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

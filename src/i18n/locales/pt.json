@@ -132,7 +132,14 @@
     "open": "Abrir",
     "search": "Pesquise ou digite um endereço",
     "forward": "Avançar",
-    "reload": "Recarregar"
+    "reload": "Recarregar",
+    "newTab": "Nova aba",
+    "closeTab": "Fechar aba",
+    "addShortcut": "Adicionar atalho",
+    "removeShortcut": "Remover atalho",
+    "onOpen": "Ao abrir o navegador",
+    "previousTabs": "Abas anteriores",
+    "onlyThumbnail": "Só a prévia em baixa resolução pôde ser salva"
   },
   "ytDownload": {
     "title": "DOWNLOAD DO YT",

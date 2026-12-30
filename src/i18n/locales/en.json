@@ -135,7 +135,14 @@
     "open": "Open",
     "search": "Search or type an address",
     "forward": "Forward",
-    "reload": "Reload"
+    "reload": "Reload",
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "addShortcut": "Add shortcut",
+    "removeShortcut": "Remove shortcut",
+    "onOpen": "When opening the browser",
+    "previousTabs": "Previous tabs",
+    "onlyThumbnail": "Only the low-resolution preview could be saved"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

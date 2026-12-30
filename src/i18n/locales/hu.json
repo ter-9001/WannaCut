@@ -132,7 +132,14 @@
     "open": "Megnyitás",
     "search": "Keresés vagy cím beírása",
     "forward": "Előre",
-    "reload": "Újratöltés"
+    "reload": "Újratöltés",
+    "newTab": "Új lap",
+    "closeTab": "Lap bezárása",
+    "addShortcut": "Parancsikon hozzáadása",
+    "removeShortcut": "Parancsikon eltávolítása",
+    "onOpen": "A böngésző megnyitásakor",
+    "previousTabs": "Előző lapok",
+    "onlyThumbnail": "Csak az alacsony felbontású előnézetet sikerült menteni"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

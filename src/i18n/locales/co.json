@@ -132,7 +132,14 @@
     "open": "Apre",
     "search": "Circà o scrive un indirizzu",
     "forward": "Avanti",
-    "reload": "Ricaricà"
+    "reload": "Ricaricà",
+    "newTab": "Nova unghjetta",
+    "closeTab": "Chjode l’unghjetta",
+    "addShortcut": "Aghjunghje un accurtatoghju",
+    "removeShortcut": "Caccià l’accurtatoghju",
+    "onOpen": "À l’apertura di u navigatore",
+    "previousTabs": "Unghjette precedenti",
+    "onlyThumbnail": "Solu a vista in bassa risoluzione hè stata arregistrata"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

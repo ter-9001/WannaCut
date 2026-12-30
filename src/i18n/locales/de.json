@@ -132,7 +132,14 @@
     "open": "Öffnen",
     "search": "Suchen oder Adresse eingeben",
     "forward": "Vorwärts",
-    "reload": "Neu laden"
+    "reload": "Neu laden",
+    "newTab": "Neuer Tab",
+    "closeTab": "Tab schließen",
+    "addShortcut": "Verknüpfung hinzufügen",
+    "removeShortcut": "Verknüpfung entfernen",
+    "onOpen": "Beim Öffnen des Browsers",
+    "previousTabs": "Vorherige Tabs",
+    "onlyThumbnail": "Nur die Vorschau in niedriger Auflösung konnte gespeichert werden"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

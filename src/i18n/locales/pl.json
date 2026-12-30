@@ -132,7 +132,14 @@
     "open": "Otwórz",
     "search": "Szukaj lub wpisz adres",
     "forward": "Dalej",
-    "reload": "Odśwież"
+    "reload": "Odśwież",
+    "newTab": "Nowa karta",
+    "closeTab": "Zamknij kartę",
+    "addShortcut": "Dodaj skrót",
+    "removeShortcut": "Usuń skrót",
+    "onOpen": "Po otwarciu przeglądarki",
+    "previousTabs": "Poprzednie karty",
+    "onlyThumbnail": "Udało się zapisać tylko podgląd w niskiej rozdzielczości"
   },
   "ytDownload": {
     "title": "POBIERANIE Z YT",

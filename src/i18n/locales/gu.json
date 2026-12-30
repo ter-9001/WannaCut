@@ -132,7 +132,14 @@
     "open": "ખોલો",
     "search": "શોધો અથવા સરનામું લખો",
     "forward": "આગળ",
-    "reload": "ફરી લોડ કરો"
+    "reload": "ફરી લોડ કરો",
+    "newTab": "નવું ટૅબ",
+    "closeTab": "ટૅબ બંધ કરો",
+    "addShortcut": "શૉર્ટકટ ઉમેરો",
+    "removeShortcut": "શૉર્ટકટ દૂર કરો",
+    "onOpen": "બ્રાઉઝર ખોલતી વખતે",
+    "previousTabs": "અગાઉના ટૅબ",
+    "onlyThumbnail": "ફક્ત ઓછા રિઝોલ્યુશનનું પ્રીવ્યૂ સાચવી શકાયું"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

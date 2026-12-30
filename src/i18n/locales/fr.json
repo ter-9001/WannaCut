@@ -132,7 +132,14 @@
     "open": "Ouvrir",
     "search": "Rechercher ou saisir une adresse",
     "forward": "Suivant",
-    "reload": "Actualiser"
+    "reload": "Actualiser",
+    "newTab": "Nouvel onglet",
+    "closeTab": "Fermer l’onglet",
+    "addShortcut": "Ajouter un raccourci",
+    "removeShortcut": "Supprimer le raccourci",
+    "onOpen": "À l’ouverture du navigateur",
+    "previousTabs": "Onglets précédents",
+    "onlyThumbnail": "Seul l’aperçu en basse résolution a pu être enregistré"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

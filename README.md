@@ -133,6 +133,8 @@ Just go to the [WannaCut Website](https://wannacut.app) and follow the instructi
 
 -   [ ] **24 New Languages:** Japanese, Arabic, Persian, Turkish, Thai, Malay, Polish, Bengali, Telugu, Marathi, Tamil, Gujarati, Urdu, French, German, Italian, Dutch, Romanian, Hungarian, Ukrainian, Breton, Occitan, Alsatian and Corsican, for a total of 36.
 
+-   [ ] **Integrated Browser:** Search the web side by side with the preview and add images and YouTube videos to your project, or straight to the timeline at the current time. Available first on Linux.
+
 -   [ ] **More Effects:** A larger library of video and audio effects to give your edits more style.
 
 -   [ ] **Audio Equalizer:** Adjust bass, mids and treble of each clip to make voices clearer and music sound better.

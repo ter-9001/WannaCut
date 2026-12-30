@@ -132,7 +132,14 @@
     "open": "開く",
     "search": "検索またはアドレスを入力",
     "forward": "進む",
-    "reload": "再読み込み"
+    "reload": "再読み込み",
+    "newTab": "新しいタブ",
+    "closeTab": "タブを閉じる",
+    "addShortcut": "ショートカットを追加",
+    "removeShortcut": "ショートカットを削除",
+    "onOpen": "ブラウザを開いたとき",
+    "previousTabs": "前回のタブ",
+    "onlyThumbnail": "低解像度のプレビューのみ保存できました"
   },
   "ytDownload": {
     "title": "YTダウンロード",

@@ -132,7 +132,14 @@
     "open": "Buka",
     "search": "Cari atau ketik alamat",
     "forward": "Maju",
-    "reload": "Muat ulang"
+    "reload": "Muat ulang",
+    "newTab": "Tab baru",
+    "closeTab": "Tutup tab",
+    "addShortcut": "Tambah pintasan",
+    "removeShortcut": "Hapus pintasan",
+    "onOpen": "Saat membuka browser",
+    "previousTabs": "Tab sebelumnya",
+    "onlyThumbnail": "Hanya pratinjau beresolusi rendah yang dapat disimpan"
   },
   "ytDownload": {
     "title": "UNDUH YT",

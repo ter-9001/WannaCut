@@ -132,7 +132,14 @@
     "open": "Openen",
     "search": "Zoek of typ een adres",
     "forward": "Vooruit",
-    "reload": "Vernieuwen"
+    "reload": "Vernieuwen",
+    "newTab": "Nieuw tabblad",
+    "closeTab": "Tabblad sluiten",
+    "addShortcut": "Snelkoppeling toevoegen",
+    "removeShortcut": "Snelkoppeling verwijderen",
+    "onOpen": "Bij het openen van de browser",
+    "previousTabs": "Vorige tabbladen",
+    "onlyThumbnail": "Alleen het voorbeeld met lage resolutie kon worden opgeslagen"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

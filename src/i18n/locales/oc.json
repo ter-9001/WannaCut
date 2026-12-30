@@ -132,7 +132,14 @@
     "open": "Dobrir",
     "search": "Cercar o picar una adreça",
     "forward": "Avant",
-    "reload": "Recargar"
+    "reload": "Recargar",
+    "newTab": "Onglet novèl",
+    "closeTab": "Tampar l’onglet",
+    "addShortcut": "Apondre un acorchi",
+    "removeShortcut": "Suprimir l’acorchi",
+    "onOpen": "A la dobertura del navigador",
+    "previousTabs": "Onglets precedents",
+    "onlyThumbnail": "Sonque l’apercebut en bassa resolucion es estat enregistrat"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

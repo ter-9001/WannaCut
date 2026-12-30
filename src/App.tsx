@@ -5465,9 +5465,11 @@ const openProject = async (path: string) => {
       if (item.kind === 'youtube') {
         await downloadYoutube(item.url, at, true);
       } else {
-        const fileName = await invoke<string>('browser_save_image', { projectPath, url: item.url, fallback: item.fallback ?? null, page: item.page, title: item.title });
-        await finishDownload(fileName, at, projectPath);
-        showNotify(t('notify.downloadComplete'), "success");
+        const { name, reduced } = await invoke<{ name: string; reduced: boolean }>('browser_save_image', { projectPath, url: item.url, fallback: item.fallback ?? null, page: item.page, title: item.title });
+        await finishDownload(name, at, projectPath);
+        // O site não entregou a imagem original
+        if (reduced) showNotify(t('browser.onlyThumbnail'), "error");
+        else showNotify(t('notify.downloadComplete'), "success");
       }
     } catch (e) {
       console.error('browser_save_image:', e);

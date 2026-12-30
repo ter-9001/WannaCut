@@ -132,7 +132,14 @@
     "open": "Buksan",
     "search": "Maghanap o mag-type ng address",
     "forward": "Pasulong",
-    "reload": "I-reload"
+    "reload": "I-reload",
+    "newTab": "Bagong tab",
+    "closeTab": "Isara ang tab",
+    "addShortcut": "Magdagdag ng shortcut",
+    "removeShortcut": "Alisin ang shortcut",
+    "onOpen": "Kapag binuksan ang browser",
+    "previousTabs": "Mga nakaraang tab",
+    "onlyThumbnail": "Ang low-resolution na preview lang ang na-save"
   },
   "ytDownload": {
     "title": "YT DOWNLOAD",

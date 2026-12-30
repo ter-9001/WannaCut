@@ -132,7 +132,14 @@
     "open": "Mở",
     "search": "Tìm kiếm hoặc nhập địa chỉ",
     "forward": "Tiến",
-    "reload": "Tải lại"
+    "reload": "Tải lại",
+    "newTab": "Thẻ mới",
+    "closeTab": "Đóng thẻ",
+    "addShortcut": "Thêm lối tắt",
+    "removeShortcut": "Xóa lối tắt",
+    "onOpen": "Khi mở trình duyệt",
+    "previousTabs": "Các thẻ trước đó",
+    "onlyThumbnail": "Chỉ lưu được bản xem trước độ phân giải thấp"
   },
   "ytDownload": {
     "title": "TẢI YT",

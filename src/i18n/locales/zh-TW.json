@@ -132,7 +132,14 @@
     "open": "開啟",
     "search": "搜尋或輸入網址",
     "forward": "下一頁",
-    "reload": "重新載入"
+    "reload": "重新載入",
+    "newTab": "新分頁",
+    "closeTab": "關閉分頁",
+    "addShortcut": "新增捷徑",
+    "removeShortcut": "移除捷徑",
+    "onOpen": "開啟瀏覽器時",
+    "previousTabs": "先前的分頁",
+    "onlyThumbnail": "只能儲存低解析度預覽圖"
   },
   "ytDownload": {
     "title": "YT 下載",

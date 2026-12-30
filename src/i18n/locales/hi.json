@@ -132,7 +132,14 @@
     "open": "खोलें",
     "search": "खोजें या पता लिखें",
     "forward": "आगे",
-    "reload": "फिर से लोड करें"
+    "reload": "फिर से लोड करें",
+    "newTab": "नया टैब",
+    "closeTab": "टैब बंद करें",
+    "addShortcut": "शॉर्टकट जोड़ें",
+    "removeShortcut": "शॉर्टकट हटाएं",
+    "onOpen": "ब्राउज़र खोलने पर",
+    "previousTabs": "पिछले टैब",
+    "onlyThumbnail": "केवल कम रिज़ॉल्यूशन वाला प्रीव्यू सहेजा जा सका"
   },
   "ytDownload": {
     "title": "YT डाउनलोड",
