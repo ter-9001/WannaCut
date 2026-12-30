@@ -252,7 +252,6 @@
     "appliedEffects": "Applied Effects",
     "dragEffectOnClip": "Drag an effect onto the clip",
     "transitionSettings": "Transition Settings",
-    "transitionSlidersPlaceholder": "Transition duration sliders will go here.",
     "noTransitionsOnClip": "No transitions on this clip",
     "addEffect": "Add effect",
     "addTransition": "Add transition",

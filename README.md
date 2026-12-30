@@ -135,6 +135,8 @@ Just go to the [WannaCut Website](https://wannacut.app) and follow the instructi
 
 -   [ ] **Integrated Browser:** Search the web side by side with the preview and add images and YouTube videos to your project, or straight to the timeline at the current time. Available first on Linux.
 
+-   [ ] **5 Clip Transitions:** Dissolve, Smooth Push, Cube Flip and more, with adjustable duration on each side and the same result in the preview and in the exported video.
+
 -   [ ] **More Effects:** A larger library of video and audio effects to give your edits more style.
 
 -   [ ] **Audio Equalizer:** Adjust bass, mids and treble of each clip to make voices clearer and music sound better.

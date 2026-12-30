@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence, number } from 'framer-motion';
 import { Equalizer, EqualizerReset, IfClipHasSound } from './Equalizer';
+import { TRANSITIONS_LIST } from './ItensAside';
 import {converterSpeed, reverterSpeed, convertDB, convertZoom} from '@/App'
 
 
@@ -68,6 +69,11 @@ interface PropertiesAsideProps {
   currentProjectPath: string | null;
   removeEffectFromClip: void;
   isRendering: boolean;
+  transitions: any[];
+  setTransitions: React.Dispatch<React.SetStateAction<any[]>>;
+  neighborsOf: (clip: any) => { left: any | null; right: any | null };
+  addTransition: (name: string, left: any, right: any) => void;
+  lockedTracks: number[];
 }
 
 
@@ -1333,18 +1339,80 @@ const EffectsSection = ({ clip, setClips, removeEffectFromClip }) => {
 // TRANSITIONS SECTION
 // ---------------------------------------------------------------------------
 
-const TransitionsSection = ({ clip }) => {
+type TransitionsProps = Pick<PropertiesAsideProps, 'clips' | 'transitions' | 'setTransitions' | 'neighborsOf' | 'addTransition' | 'lockedTracks'>;
+
+const TransitionSelect = ({ value, label, onChange }: { value: string; label: string; onChange: (name: string) => void }) => {
   const { t } = useTranslation();
   return (
+    <div className="relative flex-1 min-w-0">
+      <select value={value} aria-label={label} onChange={(e) => onChange(e.target.value)}
+        className="appearance-none w-full bg-white/5 border border-white/10 rounded px-2 py-1.5 pr-6 text-[10px] text-zinc-200 outline-none focus:border-white/30 cursor-pointer">
+        {!value && <option value="" className="bg-[#090909] text-white">{label}</option>}
+        {TRANSITIONS_LIST.map(({ id }) => (
+          <option key={id} value={id} className="bg-[#090909] text-white">{t(`transitions.${id}`)}</option>
+        ))}
+      </select>
+      <ChevronDown size={10} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500" />
+    </div>
+  );
+};
+
+const TransitionsSection = ({ clip, isAudio, activeHex, clips, transitions, setTransitions, neighborsOf, addTransition, lockedTracks }:
+  TransitionsProps & { clip: any; isAudio: boolean; activeHex: string }) => {
+  const { t } = useTranslation();
+  const own = transitions.filter((tr) => tr.clipLeftId === clip.id || tr.clipRightId === clip.id);
+  const change = (id: string, patch: any) => setTransitions((prev) => prev.map((tr) => (tr.id === id ? { ...tr, ...patch } : tr)));
+  const byId = (id: string) => clips.find((c) => c.id === id);
+
+  // Junções deste clip que ainda não têm transição
+  const canAdd = !isAudio && !lockedTracks.includes(Number(clip.trackId));
+  const { left, right } = neighborsOf(clip);
+  const free = !canAdd ? [] : [
+    { arrow: '←', neighbor: left, pair: [left, clip] },
+    { arrow: '→', neighbor: right, pair: [clip, right] },
+  ].filter(({ neighbor, pair }) => neighbor && !own.some((tr) => tr.clipLeftId === pair[0].id && tr.clipRightId === pair[1].id));
+
+  return (
     <div className="p-4 space-y-4">
-      <h3 className="text-[10px] font-black uppercase tracking-widest text-blue-500">{t('properties.transitionSettings')}</h3>
-      {clip.transitions && clip.transitions.length > 0 ? (
-        <div className="space-y-4">
-          <p className="text-[10px] text-zinc-400">{t('properties.transitionSlidersPlaceholder')}</p>
-        </div>
-      ) : (
-        <div className="py-10 text-center border-2 border-dashed border-white/5 rounded-xl">
-          <p className="text-[10px] text-zinc-600 uppercase font-bold">{t('properties.noTransitionsOnClip')}</p>
+      <h3 className="text-[10px] font-black uppercase tracking-widest" style={{ color: activeHex }}>{t('properties.transitionSettings')}</h3>
+
+      {own.map((tr) => (
+        <section key={tr.id} className="p-3 bg-white/5 rounded-lg border border-white/5">
+          <div className="flex items-center gap-2 mb-3">
+            <TransitionSelect value={tr.name} label={t('properties.transitions')} onChange={(name) => change(tr.id, { name })} />
+            <button type="button" title={t('timeline.removeTransition')} aria-label={t('timeline.removeTransition')}
+              onClick={() => setTransitions((prev) => prev.filter((x) => x.id !== tr.id))}
+              className="shrink-0 rounded-full p-1 text-zinc-400 transition-colors hover:bg-red-500/20 hover:text-red-400">
+              <X size={12} />
+            </button>
+          </div>
+          {/* Mesmo limite de arrastar na timeline: até metade de cada clip */}
+          {([['durationLeft', tr.clipLeftId, '←'], ['durationRight', tr.clipRightId, '→']] as const).map(([key, id, arrow]) => (
+            <div key={key} className="mb-2">
+              <div className="flex justify-between gap-2 mb-1 text-[9px]">
+                <span className="truncate text-zinc-500">{arrow} {byId(id)?.name}</span>
+                <span className="shrink-0 font-mono text-zinc-300">{Number(tr[key]).toFixed(2)}s</span>
+              </div>
+              <input type="range" aria-label={`${arrow} ${byId(id)?.name ?? ''}`} min={0.05} max={Math.max(0.05, (byId(id)?.duration ?? 20) * 0.5)} step={0.01}
+                value={tr[key]} onChange={(e) => change(tr.id, { [key]: parseFloat(e.target.value) })}
+                className="w-full cursor-pointer" style={{ accentColor: activeHex }} />
+            </div>
+          ))}
+        </section>
+      ))}
+
+      {free.map(({ arrow, neighbor, pair }) => (
+        <section key={arrow} className="p-3 rounded-lg border border-dashed border-white/10">
+          <p className="truncate mb-2 text-[9px] text-zinc-500">{arrow} {neighbor.name}</p>
+          <TransitionSelect value="" label={t('properties.addTransition')} onChange={(name) => addTransition(name, pair[0], pair[1])} />
+        </section>
+      ))}
+
+      {!own.length && !free.length && (
+        <div className="py-10 px-3 text-center border-2 border-dashed border-white/5 rounded-xl">
+          <p className="text-[10px] text-zinc-600 uppercase font-bold">
+            {t(canAdd ? 'properties.transitionNeedsNeighbor' : 'properties.noTransitionsOnClip')}
+          </p>
         </div>
       )}
     </div>
@@ -1369,7 +1437,8 @@ export const PropertiesAside = ({
   availableFonts,
   removeEffectFromClip,
   isRendering,
-  currentProjectPath
+  currentProjectPath,
+  ...transitionProps
 }: PropertiesAsideProps) => {
 
   const { t } = useTranslation();
@@ -1563,7 +1632,7 @@ export const PropertiesAside = ({
                 setClips={setClips}
               />
             )}
-            {activeTab === 'transitions' && <TransitionsSection clip={selectedClip} />}
+            {activeTab === 'transitions' && <TransitionsSection {...transitionProps} clips={clips} clip={selectedClip} isAudio={isAudio} activeHex={activeHex} />}
           </motion.div>
         </AnimatePresence>
       </div>

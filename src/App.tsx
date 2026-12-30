@@ -1931,9 +1931,13 @@ const updatePreview = async (currentTime: number) => {
 
  
 
+  // Durante uma transição os dois clips aparecem, mesmo com a agulha só em cima de um
+  const inTransition = new Set(timelineTransitions
+    .filter(tr => currentTime >= tr.junctionTime - tr.durationLeft && currentTime <= tr.junctionTime + tr.durationRight)
+    .flatMap(tr => [tr.clipLeftId, tr.clipRightId]));
+
   const currentClips = clips.filter(clip => 
-    currentTime >= clip.start  && 
-    currentTime <= (clip.start  + clip.duration) && 
+    (inTransition.has(clip.id) || (currentTime >= clip.start && currentTime <= clip.start + clip.duration)) && 
     knowTypeByAssetName(clip.name, true) !== 'audio'
   );
 
@@ -2517,6 +2521,7 @@ const frameInterval = 1000 / FPS_target; // 100ms
 
 useEffect(() => {
   
+    timelineTransitionsRef.current = timelineTransitions; // o desenho logo abaixo já usa
     updatePreview(currentTime);
     updateAudio();
 
@@ -2543,7 +2548,7 @@ useEffect(() => {
 
 
 
-}, [currentTime, clips, drawFrameEngine.current]);
+}, [currentTime, clips, timelineTransitions, drawFrameEngine.current]);
 
 
 
@@ -7456,6 +7461,11 @@ return (
 
       <div className={browserOpen ? 'hidden' : 'contents'}>
       <PropertiesAside 
+      transitions={timelineTransitions}
+      setTransitions={setTimelineTransitions}
+      neighborsOf={neighborsOf}
+      addTransition={addTransition}
+      lockedTracks={tracks.filter(tr => tr.lock).map(tr => Number(tr.id))}
       currentProjectPath={currentProjectPath as string | null}
       selectedClipIds={selectedClipIds}
       clips={clips}

@@ -249,7 +249,6 @@
     "appliedEffects": "適用中のエフェクト",
     "dragEffectOnClip": "エフェクトをクリップにドラッグしてください",
     "transitionSettings": "トランジション設定",
-    "transitionSlidersPlaceholder": "トランジションの長さのスライダーがここに表示されます。",
     "noTransitionsOnClip": "このクリップにトランジションはありません",
     "addEffect": "エフェクトを追加",
     "addTransition": "トランジションを追加",
