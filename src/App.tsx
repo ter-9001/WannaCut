@@ -73,6 +73,7 @@ import {
   ClipboardPaste,
   VolumeOff,
   VolumeIcon,
+  LocateFixed,
   Scissors as SubclipIcon
   
 } from 'lucide-react';
@@ -86,7 +87,7 @@ import { RadialProperties } from '@/components/RadialProperties';
 import { RadialItems, type ItemsTarget, type NewItem } from '@/components/RadialItems';
 import { BrowserPanel, type BrowserItem } from './components/BrowserPanel';
 import { ItensAside } from './components/ItensAside';
-import { ShortcutsModal, DEFAULT_SHORTCUTS } from './components/ShortcutsModal';
+import { ShortcutsModal, DEFAULT_SHORTCUTS, withNewShortcuts } from './components/ShortcutsModal';
 import type { ShortcutEntry } from './components/ShortcutsModal';
 
 
@@ -1031,7 +1032,7 @@ useEffect(() => {
   const folder = localStorage.getItem('wannacut_settings_folder');
   if (!folder) return;
   invoke<string>('read_settings_file', { path: `${folder}/shortcuts.json` })
-    .then(raw => setShortcuts(JSON.parse(raw)))
+    .then(raw => setShortcuts(withNewShortcuts(JSON.parse(raw))))
     .catch(() => {}); // silently fall back to defaults
 }, []);
 
@@ -2579,6 +2580,13 @@ useLayoutEffect(() => {
 
 
 
+/** Rola a timeline até a agulha ficar no meio da tela. */
+const scrollToPlayhead = () => {
+  const box = timelineContainerRef.current?.getBoundingClientRect();
+  const needle = playheadRef.current?.getBoundingClientRect();
+  if (box && needle) timelineContainerRef.current?.scrollBy({ left: needle.left - box.left - box.width / 2, behavior: 'smooth' });
+};
+
 const isDrawingRef = useRef(false);
 const lastDrawRef = useRef(0);
 
@@ -3755,6 +3763,11 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
         } else if (matchShortcut(e, 'prev_cut')) {
           e.preventDefault();
           seekToNearestCut(-1);
+        }
+
+        if (matchShortcut(e, 'go_to_playhead')) {
+          e.preventDefault();
+          scrollToPlayhead();
         }
 
         // Frame step
@@ -7570,6 +7583,15 @@ return (
                       <SkipForward size={14} className="ml-[-4px]" />
                     </div>
                     <span className="text-[8px] font-black text-zinc-600 uppercase">{t('timeline.selRight')}</span>
+                  </button>
+
+                  <button
+                    onClick={scrollToPlayhead}
+                    className="flex flex-col items-center gap-0.5 px-2 py-1 rounded hover:bg-zinc-800 group transition-all"
+                    title={[t('shortcuts.labels.go_to_playhead'), getShortcut('go_to_playhead').join('+')].filter(Boolean).join(' — ')}
+                  >
+                    <LocateFixed size={14} className="text-zinc-500 group-hover:text-blue-400" />
+                    <span className="text-[8px] font-black text-zinc-600 uppercase">{t('timeline.playhead')}</span>
                   </button>
                 </div>
             </div>

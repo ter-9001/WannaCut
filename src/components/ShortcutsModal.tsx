@@ -30,6 +30,7 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
   { id: 'zoom_out',       label: 'Zoom out',                 keys: ['Ctrl', '-'],     category: 'timeline' },
   { id: 'next_cut',       label: 'Next cut point',           keys: ['Ctrl', '.'],     category: 'timeline' },
   { id: 'prev_cut',       label: 'Last cut point',           keys: ['Ctrl', ','],     category: 'timeline' },
+  { id: 'go_to_playhead', label: 'Go to playhead',           keys: ['Ctrl', 'G'],     category: 'timeline' },
   { id: 'frame_forward',  label: 'Step forward 0.01s',       keys: ['Alt', '.'],      category: 'timeline' },
   { id: 'frame_back',     label: 'Step back 0.01s',          keys: ['Alt', ','],      category: 'timeline' },
   // Edit
@@ -79,6 +80,17 @@ const eventToKeys = (e: KeyboardEvent): string[] => {
   return [...mods, keyLabel];
 };
 
+/**
+ * Atalhos salvos pelo usuário + os que surgiram em versões mais novas do app.
+ * Se a combinação de um atalho novo já estiver em uso, ele entra sem teclas.
+ */
+export const withNewShortcuts = (saved: ShortcutEntry[]): ShortcutEntry[] => {
+  const used = new Set(saved.map(s => s.keys.join('+')));
+  const all = DEFAULT_SHORTCUTS.map(d =>
+    saved.find(s => s.id === d.id) ?? (used.has(d.keys.join('+')) ? { ...d, keys: [] } : d));
+  return [...all, ...saved.filter(s => !DEFAULT_SHORTCUTS.some(d => d.id === s.id))];
+};
+
 // ─── File I/O ─────────────────────────────────────────────────────────────────
 
 const FILENAME          = 'shortcuts.json';
@@ -89,7 +101,7 @@ async function loadShortcuts(settingsFolder: string): Promise<ShortcutEntry[]> {
     const raw = await invoke<string>('read_settings_file', {
       path: `${settingsFolder}/${FILENAME}`,
     });
-    return JSON.parse(raw) as ShortcutEntry[];
+    return withNewShortcuts(JSON.parse(raw));
   } catch {
     return DEFAULT_SHORTCUTS;
   }
@@ -277,7 +289,7 @@ export function ShortcutsModal({ isOpen, onClose, settingsFolder, onShortcutsCha
                           className="flex items-center gap-1 hover:opacity-70 transition-opacity"
                           title={t('shortcuts.clickToRemap')}
                         >
-                          {entry.keys.map((k, i) => <KeyBadge key={i} k={k} />)}
+                          {(entry.keys.length ? entry.keys : ['—']).map((k, i) => <KeyBadge key={i} k={k} />)}
                         </button>
                       )}
                     </div>
