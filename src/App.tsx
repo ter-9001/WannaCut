@@ -172,6 +172,7 @@ export interface Clip {
   fadeout?: number;
   fadeinAudio?: number;
   fadeoutAudio?: number;
+  eq?: number[]; // equalizador: dB de cada faixa de EQ_BANDS
   dimensions?: Position | null;
   scale?: number;
   effects?: Object[];
@@ -235,6 +236,8 @@ const applyCopiedEffects = (clip: Clip, copied: any): Clip => {
   for (const fade of ['fadein', 'fadeout', 'fadeinAudio', 'fadeoutAudio'] as const) {
     if (copied[fade] !== undefined) updated[fade] = copied[fade];
   }
+
+  if (copied.eq) updated.eq = [...copied.eq];
 
   return updated;
 };
@@ -7453,6 +7456,7 @@ return (
 
       <div className={browserOpen ? 'hidden' : 'contents'}>
       <PropertiesAside 
+      currentProjectPath={currentProjectPath as string | null}
       selectedClipIds={selectedClipIds}
       clips={clips}
       assets={assets}
@@ -7471,6 +7475,7 @@ return (
 
       <RadialProperties
         target={isRendering ? null : radialTarget}
+        currentProjectPath={currentProjectPath as string | null}
         onClose={closeRadial}
         clips={clips}
         assets={assets}

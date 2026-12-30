@@ -17,6 +17,15 @@ use crate::process;
 /// Distância entre os pontos de `gain` e `speed_map`.
 const CURVE_STEP_S: f64 = 0.01;
 const CHANNELS: usize = 2;
+/// Largura das faixas do equalizador. O mesmo EQ_Q do equalizer.ts.
+const EQ_Q: f64 = std::f64::consts::SQRT_2;
+
+#[derive(Deserialize, Clone)]
+pub struct EqBand {
+    frequency: f64,
+    /// Em dB.
+    gain: f64,
+}
 
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +42,9 @@ pub struct MixClip {
     speed_map: Option<Vec<f64>>,
     pitch_semitones: f64,
     microphone: bool,
+    /// Faixas do equalizador com ganho diferente de zero.
+    #[serde(default)]
+    eq: Vec<EqBand>,
 }
 
 /// Valor da curva no instante `t`, ligando os pontos por retas.
@@ -48,22 +60,43 @@ fn curve_at<T: Copy + Into<f64>>(curve: &[T], t: f64) -> f64 {
     }
 }
 
-/// Passa-banda igual ao BiquadFilterNode do navegador (1500 Hz, Q 0,8).
-struct Bandpass {
+/// Filtro com as mesmas fórmulas do BiquadFilterNode do navegador, usado na preview.
+struct Biquad {
     b0: f64,
+    b1: f64,
+    b2: f64,
     a1: f64,
     a2: f64,
     /// Por canal: x1, x2, y1, y2.
     state: [[f64; 4]; CHANNELS],
 }
 
-impl Bandpass {
+impl Biquad {
+    /// Uma faixa do equalizador ("peaking").
+    fn eq_band(band: &EqBand, sample_rate: u32) -> Self {
+        let w = 2.0 * std::f64::consts::PI * band.frequency / sample_rate as f64;
+        let alpha = w.sin() / (2.0 * EQ_Q);
+        let a = 10f64.powf(band.gain / 40.0);
+        let a0 = 1.0 + alpha / a;
+        Self {
+            b0: (1.0 + alpha * a) / a0,
+            b1: -2.0 * w.cos() / a0,
+            b2: (1.0 - alpha * a) / a0,
+            a1: -2.0 * w.cos() / a0,
+            a2: (1.0 - alpha / a) / a0,
+            state: [[0.0; 4]; CHANNELS],
+        }
+    }
+
+    /// Passa-banda de 1500 Hz, Q 0,8.
     fn microphone(sample_rate: u32) -> Self {
         let w = 2.0 * std::f64::consts::PI * 1500.0 / sample_rate as f64;
         let alpha = w.sin() / (2.0 * 0.8);
         let a0 = 1.0 + alpha;
         Self {
             b0: alpha / a0,
+            b1: 0.0,
+            b2: -alpha / a0,
             a1: -2.0 * w.cos() / a0,
             a2: (1.0 - alpha) / a0,
             state: [[0.0; 4]; CHANNELS],
@@ -72,7 +105,9 @@ impl Bandpass {
 
     fn run(&mut self, channel: usize, x: f64) -> f64 {
         let [x1, x2, y1, y2] = self.state[channel];
-        let y = self.b0 * (x - x2) - self.a1 * y1 - self.a2 * y2;
+        let y = self.b0 * x + self.b1 * x1 + self.b2 * x2 - self.a1 * y1 - self.a2 * y2;
+        // No silêncio o valor encolhe sem chegar a zero, e números minúsculos são lentos.
+        let y = if y.abs() < 1e-30 { 0.0 } else { y };
         self.state[channel] = [x, x1, y, y1];
         y
     }
@@ -84,7 +119,7 @@ struct Voice {
     pipe: BufReader<ChildStdout>,
     mono: bool,
     clip: MixClip,
-    filter: Option<Bandpass>,
+    filters: Vec<Biquad>,
     /// Primeira amostra na timeline, e quantas já foram usadas.
     first: u64,
     length: u64,
@@ -146,11 +181,15 @@ impl Voice {
         let mono = wav_channels(&mut pipe).unwrap_or(2) == 1;
 
         let rate = sample_rate as f64;
+        let microphone = clip.microphone.then(|| Biquad::microphone(sample_rate));
+        // Faixas acima do que a taxa de amostragem alcança não têm o que filtrar.
+        let eq = clip.eq.iter().filter(|band| band.frequency < rate / 2.0);
+        let filters = microphone.into_iter().chain(eq.map(|band| Biquad::eq_band(band, sample_rate))).collect();
         Ok(Self {
             child,
             pipe,
             mono,
-            filter: clip.microphone.then(|| Bandpass::microphone(sample_rate)),
+            filters,
             first: (clip.start.max(0.0) * rate).round() as u64,
             length: (clip.duration * rate).round() as u64,
             played: 0,
@@ -205,10 +244,7 @@ impl Voice {
             let gain = curve_at(&self.clip.gain, t);
             let offset = (at - block_start) as usize * CHANNELS;
             for (channel, &sample) in frame.iter().enumerate() {
-                let sample = match &mut self.filter {
-                    Some(filter) => filter.run(channel, sample),
-                    None => sample,
-                };
+                let sample = self.filters.iter_mut().fold(sample, |x, filter| filter.run(channel, x));
                 block[offset + channel] += (sample * gain) as f32;
             }
             self.played += 1;
@@ -370,6 +406,7 @@ mod tests {
             speed_map: None,
             pitch_semitones: 0.0,
             microphone: false,
+            eq: vec![],
         }
     }
 
@@ -433,6 +470,20 @@ mod tests {
         // Resposta teórica do passa-banda em 1000 Hz: 0,83.
         let ratio = level(&out, 1.2, 2.8) / (0.5 / 2f64.sqrt());
         assert!((ratio - 0.83).abs() < 0.02, "microfone {ratio}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn equalizer_changes_only_the_chosen_band() {
+        let dir = folder("equalizador");
+        let path = tone(&dir, "stereo"); // 1000 Hz
+        let plain = level(&mix(&dir, vec![clip(path.clone())]), 1.2, 2.8);
+        for (frequency, gain, expected) in [(1000.0, 6.0, 6.0), (1000.0, -12.0, -12.0), (62.5, 12.0, 0.0), (16000.0, -12.0, 0.0)] {
+            let mut equalized = clip(path.clone());
+            equalized.eq = vec![EqBand { frequency, gain }];
+            let change = 20.0 * (level(&mix(&dir, vec![equalized]), 1.2, 2.8) / plain).log10();
+            assert!((change - expected).abs() < 0.15, "{frequency} Hz {gain} dB: mudou {change} dB");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

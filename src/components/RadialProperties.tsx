@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AUDIO_EFFECTS, TEXT_EFFECTS, TRANSITIONS_LIST, VIDEO_EFFECTS } from './ItensAside';
 import { AddCard, Empty, RadialShell, clamp, useHoles, type Rect } from './radial';
+import { Equalizer, EqualizerReset, IfClipHasSound } from './Equalizer';
 import { DEFAULT_MASK, EffectControl, MASK_TYPES_VALUES, useEditableValue } from './PropertiesAside';
 
 // ---------------------------------------------------------------------------
@@ -25,6 +26,7 @@ interface Props {
   onClose: () => void;
   clips: any[];
   assets: any[];
+  currentProjectPath: string | null;
   currentTimeRef: React.MutableRefObject<number>;
   setClips: React.Dispatch<React.SetStateAction<any[]>>;
   updateKeyframes: (clip: any, property: any, value: any) => void;
@@ -293,6 +295,11 @@ const BasicCards = ({ clip, kind, color, props }: { clip: any; kind: string; col
           <Card title={t('properties.volume')} color={color} keyframe={hasKeyframe('volume')}>
             <Slider label={t('properties.volume')} value={number('volume', 0)} min={-20} max={20} step={1} digits={1} unit="dB" color={color} onChange={animate('volume')} />
           </Card>
+          <IfClipHasSound clip={clip} kind={kind} projectPath={props.currentProjectPath}>
+            <Card title={t('properties.equalizer')} color={color} width={310} action={<EqualizerReset value={clip.eq} onReset={() => patch({ eq: undefined })} />}>
+              <Equalizer value={clip.eq} onChange={(eq) => patch({ eq })} color={color} />
+            </Card>
+          </IfClipHasSound>
           <Card title={t('properties.speed')} color={color} keyframe={hasKeyframe('speed')}>
             <Slider label={t('properties.speed')} value={number('speed', 1)} min={0.1} max={10} step={0.01} unit="x" color={color} onChange={animate('speed')} />
             <Toggle label={t('properties.reverse')} checked={clip.reverse === -1} color={color} onChange={(on) => patch({ reverse: on ? -1 : 1 })} />

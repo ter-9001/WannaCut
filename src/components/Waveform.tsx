@@ -111,6 +111,9 @@ function useWaveform(path: string, expectedSeconds = 0): WaveformData | null {
   return data;
 }
 
+/** Se o arquivo tem faixa de som; false enquanto não se sabe. */
+export const useHasSound = (path: string, expectedSeconds = 0): boolean => !!useWaveform(path, expectedSeconds)?.peaks.length;
+
 const BAR_PX = 3; // 2px de barra + 1px de espaço, em qualquer zoom
 const TILE_PX = 4096; // canvas muito largos falham: clips longos usam vários lado a lado
 const CLIP_HEIGHT = 52;

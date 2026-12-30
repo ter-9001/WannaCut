@@ -6,6 +6,7 @@ import {
   AlignLeft, AlignCenter, AlignRight, Scissors
 } from 'lucide-react';
 import { motion, AnimatePresence, number } from 'framer-motion';
+import { Equalizer, EqualizerReset, IfClipHasSound } from './Equalizer';
 import {converterSpeed, reverterSpeed, convertDB, convertZoom} from '@/App'
 
 
@@ -64,6 +65,7 @@ interface PropertiesAsideProps {
   knowTypeByAssetName: (name: string) => string;
   COLOR_MAP: Record<string, string>;
   availableFonts: string [];
+  currentProjectPath: string | null;
   removeEffectFromClip: void;
   isRendering: boolean;
 }
@@ -278,7 +280,7 @@ const MaskSection = ({ clip, setClips, activeHex }: { clip: any; setClips: any; 
 
 const BasicSection = ({ clip, isVideo, isText, isAudio, isImage, activeHex, posXState, posYState, zoomState, isZoomKNow, updateKeyframes, selectedClip, availableFonts, 
   fontSizeState, setClips, resolveColor, bgDimXState, bgDimYState, COLOR_PALETTE, opacState, isOpacityKNow, rot2dState, rot3dState, volumeState, isVolumeKNow,
-  speedState, isSpeedKNow, isPositionKNow
+  speedState, isSpeedKNow, isPositionKNow, currentProjectPath, eqOpen, setEqOpen
 }) => {
   const { t } = useTranslation();
   return (
@@ -797,6 +799,33 @@ const BasicSection = ({ clip, isVideo, isText, isAudio, isImage, activeHex, posX
               />
             </PropertyRow>
           )}
+
+          {/* EQUALIZER */}
+          <IfClipHasSound clip={selectedClip} kind={isAudio ? 'audio' : isVideo ? 'video' : ''} projectPath={currentProjectPath}>
+            <section className="mb-4 bg-white/5 rounded-lg border border-white/5">
+              <div className="flex items-center pr-2">
+                <button type="button" aria-expanded={eqOpen} onClick={() => setEqOpen(!eqOpen)}
+                  className="flex flex-1 items-center gap-2 p-3 text-zinc-500 transition-colors hover:text-zinc-300">
+                  <ChevronDown size={12} className={`transition-transform duration-200 ${eqOpen ? 'rotate-180' : ''}`} />
+                  <span className="text-[10px] font-bold uppercase tracking-tighter">{t('properties.equalizer')}</span>
+                  {/* Fechado, a bolinha avisa que este clip está equalizado */}
+                  {!eqOpen && selectedClip.eq?.some((db: number) => db !== 0) && (
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: activeHex }} />
+                  )}
+                </button>
+                {eqOpen && (
+                  <EqualizerReset value={selectedClip.eq}
+                    onReset={() => setClips(prev => prev.map(c => c.id === selectedClip.id ? { ...c, eq: undefined } : c))} />
+                )}
+              </div>
+              {eqOpen && (
+                <div className="px-3 pb-3">
+                  <Equalizer value={selectedClip.eq} color={activeHex}
+                    onChange={(eq) => setClips(prev => prev.map(c => c.id === selectedClip.id ? { ...c, eq } : c))} />
+                </div>
+              )}
+            </section>
+          </IfClipHasSound>
 
           {/* OPACITY */}
           {(isVideo || isText || isImage) && (
@@ -1339,7 +1368,8 @@ export const PropertiesAside = ({
   COLOR_MAP,
   availableFonts,
   removeEffectFromClip,
-  isRendering
+  isRendering,
+  currentProjectPath
 }: PropertiesAsideProps) => {
 
   const { t } = useTranslation();
@@ -1437,6 +1467,9 @@ export const PropertiesAside = ({
 
   const [activeTab, setActiveTab] = useState<'basic' | 'effects' | 'transitions'>('basic');
 
+  // Aqui, e não na seção, para continuar aberto ao trocar de clip ou de aba
+  const [eqOpen, setEqOpen] = useState(false);
+
   // ── Early returns DEPOIS de todos os hooks ──
   if (!_valid || !foundClip) return null;
   if (!selectedClip!.path && selectedClip!.type !== 'text') return null;
@@ -1518,6 +1551,9 @@ export const PropertiesAside = ({
                 speedState={speedState}
                 isSpeedKNow={isSpeedKNow}
                 isPositionKNow={isPositionKNow}
+                currentProjectPath={currentProjectPath}
+                eqOpen={eqOpen}
+                setEqOpen={setEqOpen}
               />
             )}
             {activeTab === 'effects' && (
