@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Cap de transicion sus aqueste clip",
     "addEffect": "Apondre un efièch",
     "addTransition": "Apondre una transicion",
+    "quickMenuTip": "Astúcia: fasètz doble clic sul clip per dobrir lo menú rapid",
     "transitionNeedsNeighbor": "Plaçatz un autre clip just a costat d'aqueste per apondre una transicion.",
     "mask": {
       "title": "Masca",

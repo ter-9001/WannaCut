@@ -31,6 +31,48 @@ body {
   from { opacity: 0; transform: rotate(-6deg); }
 }
 
+/* Aviso do menu circular (QuickMenuTip): o cursor chega, clica duas vezes e o menu abre.
+   Uma volta dura 4 s; só posição, giro e transparência, para não pesar. */
+.tip-cursor, .tip-ripple, .tip-ring, .tip-clip { animation: 4s ease-out infinite both; }
+.tip-cursor { animation-name: tip-cursor; }
+.tip-clip { animation-name: tip-clip; }
+.tip-ring { animation-name: tip-ring; }
+.tip-ripple-1 { animation-name: tip-ripple-1; }
+.tip-ripple-2 { animation-name: tip-ripple-2; }
+@keyframes tip-cursor {
+  0% { transform: translate(80px, -45px); opacity: 0; }
+  5% { opacity: 1; }
+  18% { transform: none; }
+  20% { transform: scale(.75); }
+  23% { transform: none; }
+  26% { transform: scale(.75); }
+  29%, 88% { transform: none; opacity: 1; }
+  95%, 100% { transform: none; opacity: 0; }
+}
+@keyframes tip-clip {
+  0%, 18%, 23%, 29%, 100% { transform: none; }
+  20%, 26% { transform: scale(.97); }
+}
+@keyframes tip-ripple-1 {
+  0%, 19% { transform: scale(.2); opacity: 0; }
+  20% { opacity: .9; }
+  32%, 100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes tip-ripple-2 {
+  0%, 25% { transform: scale(.2); opacity: 0; }
+  26% { opacity: .9; }
+  38%, 100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes tip-ring {
+  0%, 29% { transform: rotate(-220deg) scale(.2); opacity: 0; }
+  44%, 88% { transform: none; opacity: 1; }
+  95%, 100% { transform: rotate(140deg) scale(.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip-cursor, .tip-ring, .tip-clip { animation: none; }
+  .tip-ripple { display: none; }
+}
+
 /* Árabe, persa e urdu: cada texto segue a própria direção (direita para a esquerda), mas a tela
    não é espelhada, porque a timeline sempre corre da esquerda para a direita. */
 html:is(:lang(ar), :lang(fa), :lang(ur)) * {

@@ -7499,6 +7499,8 @@ return (
 
       <div className={browserOpen ? 'hidden' : 'contents'}>
       <PropertiesAside 
+      quickMenuOpen={radialTarget !== null}
+      tipPaused={isPlaying || browserOpen}
       transitions={timelineTransitions}
       setTransitions={setTimelineTransitions}
       neighborsOf={neighborsOf}

@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "No hay transiciones en este clip",
     "addEffect": "Añadir efecto",
     "addTransition": "Añadir transición",
+    "quickMenuTip": "Consejo: haz doble clic en el clip para abrir el menú rápido",
     "transitionNeedsNeighbor": "Coloca otro clip justo al lado de este para añadir una transición.",
     "mask": {
       "title": "Máscara",

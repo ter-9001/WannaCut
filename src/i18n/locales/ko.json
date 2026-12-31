@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "이 클립에는 전환이 없습니다",
     "addEffect": "효과 추가",
     "addTransition": "전환 추가",
+    "quickMenuTip": "팁: 클립을 더블 클릭하면 빠른 메뉴가 열립니다",
     "transitionNeedsNeighbor": "전환을 추가하려면 다른 클립을 이 클립 바로 옆에 놓으세요.",
     "mask": {
       "title": "마스크",

@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "此剪輯沒有轉場效果",
     "addEffect": "新增效果",
     "addTransition": "新增轉場",
+    "quickMenuTip": "提示：按兩下片段即可開啟快速選單",
     "transitionNeedsNeighbor": "將另一個片段緊貼此片段放置，即可新增轉場。",
     "mask": {
       "title": "遮罩",

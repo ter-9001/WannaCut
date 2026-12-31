@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Tiada peralihan pada klip ini",
     "addEffect": "Tambah kesan",
     "addTransition": "Tambah peralihan",
+    "quickMenuTip": "Petua: klik dua kali pada klip untuk membuka menu pantas",
     "transitionNeedsNeighbor": "Letakkan klip lain betul-betul di sebelah klip ini untuk menambah peralihan.",
     "mask": {
       "title": "Topeng",

@@ -8,6 +8,7 @@ import {
 import { motion, AnimatePresence, number } from 'framer-motion';
 import { Equalizer, EqualizerReset, IfClipHasSound } from './Equalizer';
 import { TRANSITIONS_LIST } from './ItensAside';
+import { QuickMenuTip, useQuickMenuTip } from './QuickMenuTip';
 import {converterSpeed, reverterSpeed, convertDB, convertZoom} from '@/App'
 
 
@@ -69,6 +70,10 @@ interface PropertiesAsideProps {
   currentProjectPath: string | null;
   removeEffectFromClip: void;
   isRendering: boolean;
+  /** O menu circular está aberto. */
+  quickMenuOpen: boolean;
+  /** Durante o play ou com o navegador na frente, a animação do aviso espera. */
+  tipPaused: boolean;
   transitions: any[];
   setTransitions: React.Dispatch<React.SetStateAction<any[]>>;
   neighborsOf: (clip: any) => { left: any | null; right: any | null };
@@ -1438,6 +1443,8 @@ export const PropertiesAside = ({
   removeEffectFromClip,
   isRendering,
   currentProjectPath,
+  quickMenuOpen,
+  tipPaused,
   ...transitionProps
 }: PropertiesAsideProps) => {
 
@@ -1538,6 +1545,7 @@ export const PropertiesAside = ({
 
   // Aqui, e não na seção, para continuar aberto ao trocar de clip ou de aba
   const [eqOpen, setEqOpen] = useState(false);
+  const tip = useQuickMenuTip(quickMenuOpen);
 
   // ── Early returns DEPOIS de todos os hooks ──
   if (!_valid || !foundClip) return null;
@@ -1559,6 +1567,11 @@ export const PropertiesAside = ({
     <aside data-keep-selection className={`flex flex-col h-full bg-[#090909] border-l border-white/10 overflow-hidden 
     ${isRendering ? 'opacity-40 pointer-events-none select-none' : ''}`} style={{ width: 300 }}>
       
+      {tip.visible && (
+        <QuickMenuTip color={activeHex} clipName={selectedClip!.name} play={tip.due && !tipPaused && !isRendering}
+          onPlayed={tip.played} onDismiss={tip.dismiss} />
+      )}
+
       {/* HEADER NAV HORIZONTAL */}
       <div className="flex items-center px-2 pt-4 border-b border-white/5">
         {tabs.map((tab) => (

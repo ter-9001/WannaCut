@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Nicio tranziție pe acest clip",
     "addEffect": "Adaugă efect",
     "addTransition": "Adaugă tranziție",
+    "quickMenuTip": "Sfat: dublu clic pe clip pentru a deschide meniul rapid",
     "transitionNeedsNeighbor": "Pune alt clip chiar lângă acesta pentru a adăuga o tranziție.",
     "mask": {
       "title": "Mască",

@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Brak przejść w tym klipie",
     "addEffect": "Dodaj efekt",
     "addTransition": "Dodaj przejście",
+    "quickMenuTip": "Wskazówka: kliknij klip dwukrotnie, aby otworzyć szybkie menu",
     "transitionNeedsNeighbor": "Aby dodać przejście, umieść inny klip tuż obok tego.",
     "mask": {
       "title": "Maska",

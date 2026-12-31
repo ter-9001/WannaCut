@@ -255,6 +255,7 @@
     "noTransitionsOnClip": "No transitions on this clip",
     "addEffect": "Add effect",
     "addTransition": "Add transition",
+    "quickMenuTip": "Tip: double-click the clip to open the quick menu",
     "transitionNeedsNeighbor": "Place another clip right next to this one to add a transition.",
     "mask": {
       "title": "Mask",

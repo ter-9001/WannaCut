@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Nisuna transizione nant'à sta clip",
     "addEffect": "Aghjunghje un effettu",
     "addTransition": "Aghjunghje una transizione",
+    "quickMenuTip": "Cunsigliu: fate un doppiu cliccu nant'à a clip per apre u menu rapidu",
     "transitionNeedsNeighbor": "Mette un antru clip accantu à questu per aghjunghje una transizione.",
     "mask": {
       "title": "Maschera",

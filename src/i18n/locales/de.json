@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Keine Übergänge auf diesem Clip",
     "addEffect": "Effekt hinzufügen",
     "addTransition": "Übergang hinzufügen",
+    "quickMenuTip": "Tipp: Doppelklick auf den Clip öffnet das Schnellmenü",
     "transitionNeedsNeighbor": "Platziere einen anderen Clip direkt neben diesem, um einen Übergang hinzuzufügen.",
     "mask": {
       "title": "Maske",

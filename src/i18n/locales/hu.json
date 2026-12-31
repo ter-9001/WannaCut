@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Nincs átmenet ezen a klipen",
     "addEffect": "Effekt hozzáadása",
     "addTransition": "Átmenet hozzáadása",
+    "quickMenuTip": "Tipp: kattints duplán a klipre a gyorsmenü megnyitásához",
     "transitionNeedsNeighbor": "Átmenet hozzáadásához helyezz egy másik klipet közvetlenül emellé.",
     "mask": {
       "title": "Maszk",

@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Geen overgangen op deze clip",
     "addEffect": "Effect toevoegen",
     "addTransition": "Overgang toevoegen",
+    "quickMenuTip": "Tip: dubbelklik op de clip om het snelmenu te openen",
     "transitionNeedsNeighbor": "Plaats een andere clip direct naast deze om een overgang toe te voegen.",
     "mask": {
       "title": "Masker",

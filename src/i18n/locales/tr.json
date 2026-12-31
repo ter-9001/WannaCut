@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Bu klipte geçiş yok",
     "addEffect": "Efekt ekle",
     "addTransition": "Geçiş ekle",
+    "quickMenuTip": "İpucu: hızlı menüyü açmak için klibe çift tıklayın",
     "transitionNeedsNeighbor": "Geçiş eklemek için bu klibin hemen yanına başka bir klip yerleştirin.",
     "mask": {
       "title": "Maske",

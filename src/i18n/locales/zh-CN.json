@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "此剪辑没有过渡效果",
     "addEffect": "添加效果",
     "addTransition": "添加转场",
+    "quickMenuTip": "提示：双击片段即可打开快捷菜单",
     "transitionNeedsNeighbor": "将另一个片段紧贴此片段放置，即可添加转场。",
     "mask": {
       "title": "蒙版",

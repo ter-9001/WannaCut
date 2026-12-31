@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Tidak ada transisi pada klip ini",
     "addEffect": "Tambah efek",
     "addTransition": "Tambah transisi",
+    "quickMenuTip": "Tips: klik dua kali klip untuk membuka menu cepat",
     "transitionNeedsNeighbor": "Letakkan klip lain tepat di sebelah klip ini untuk menambahkan transisi.",
     "mask": {
       "title": "Mask",

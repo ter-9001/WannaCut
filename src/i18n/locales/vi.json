@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "Không có chuyển cảnh nào trên clip này",
     "addEffect": "Thêm hiệu ứng",
     "addTransition": "Thêm chuyển cảnh",
+    "quickMenuTip": "Mẹo: nhấp đúp vào clip để mở menu nhanh",
     "transitionNeedsNeighbor": "Đặt một clip khác sát clip này để thêm chuyển cảnh.",
     "mask": {
       "title": "Mask",

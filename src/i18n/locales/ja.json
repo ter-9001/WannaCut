@@ -252,6 +252,7 @@
     "noTransitionsOnClip": "このクリップにトランジションはありません",
     "addEffect": "エフェクトを追加",
     "addTransition": "トランジションを追加",
+    "quickMenuTip": "ヒント：クリップをダブルクリックするとクイックメニューが開きます",
     "transitionNeedsNeighbor": "トランジションを追加するには、このクリップのすぐ隣に別のクリップを置いてください。",
     "mask": {
       "title": "マスク",

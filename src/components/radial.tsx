@@ -155,12 +155,12 @@ export const EdgeStrip = ({ children, startAtEnd = false }: { children: React.Re
 
 // ── Menu circular ──────────────────────────────────────────────────────────
 
-const polar = (r: number, deg: number) => {
+export const polar = (r: number, deg: number) => {
   const a = (deg * Math.PI) / 180;
   return [RING / 2 + r * Math.cos(a), RING / 2 + r * Math.sin(a)];
 };
 
-const wedge = (from: number, to: number, inner = 44, outer = 108) => {
+export const wedge = (from: number, to: number, inner = 44, outer = 108) => {
   // O vão entre as fatias tem a mesma largura por dentro e por fora.
   const pad = (r: number) => (3 / r) * (180 / Math.PI);
   const [a, b, c, d] = [polar(outer, from + pad(outer)), polar(outer, to - pad(outer)), polar(inner, to - pad(inner)), polar(inner, from + pad(inner))];
