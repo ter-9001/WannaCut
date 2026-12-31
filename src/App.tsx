@@ -17,7 +17,7 @@
 
 import { useTranslation } from 'react-i18next';
 
-import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence, MotionConfig, number } from 'framer-motion';
 import * as THREE from 'three';
 
@@ -84,6 +84,7 @@ import { getDrawFrameFunction, exportVideo, RenderEngineContext } from './render
 import { SettingsModal } from './components/SettingsModal';
 import { PropertiesAside } from '@/components/PropertiesAside';
 import { RadialProperties } from '@/components/RadialProperties';
+import { followClips, MAX_JUNCTION_GAP, splitTransitions } from '@/transitions';
 import { RadialItems, type ItemsTarget, type NewItem } from '@/components/RadialItems';
 import { BrowserPanel, type BrowserItem } from './components/BrowserPanel';
 import { ItensAside } from './components/ItensAside';
@@ -695,7 +696,29 @@ const activateLicense = async () => {
 //PART TO COPY AND PASTE EFFECTS
 
 const [copiedEffects, setcopiedEffects ] = useState<any>({});
-const [timelineTransitions, setTimelineTransitions] = useState<TimelineTransition[]>([]);
+const [savedTransitions, setTimelineTransitions] = useState<TimelineTransition[]>([]);
+// O que vale é sempre a posição atual dos clips
+const timelineTransitions = useMemo(() => followClips(savedTransitions, clips), [savedTransitions, clips]);
+
+// Só grava (e tira as que perderam a junção) com o mouse solto: aparar um clip e voltar
+// atrás no mesmo gesto não pode custar a transição.
+const isPointerDown = useRef(false);
+const settleTransitionsRef = useRef(() => {});
+settleTransitionsRef.current = () => {
+  if (!isPointerDown.current && timelineTransitions !== savedTransitions) setTimelineTransitions(timelineTransitions);
+};
+useEffect(() => settleTransitionsRef.current(), [timelineTransitions]);
+useEffect(() => {
+  const press = () => { isPointerDown.current = true; };
+  const release = () => { isPointerDown.current = false; settleTransitionsRef.current(); };
+  const releases = ['pointerup', 'pointercancel', 'dragend', 'drop'];
+  window.addEventListener('pointerdown', press, true);
+  releases.forEach(name => window.addEventListener(name, release, true));
+  return () => {
+    window.removeEventListener('pointerdown', press, true);
+    releases.forEach(name => window.removeEventListener(name, release, true));
+  };
+}, []);
 const timelineTransitionsRef = useRef<TimelineTransition[]>([]);
 
 // Todos os clipes selecionados quando o clipe clicado faz parte da seleção;
@@ -1245,8 +1268,8 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
    * History Manager with a 100-step limit.
    * Uses a simple array-based stack to track clips and assets.
    */
-  const [history, setHistory] = useState<{ clips: Clip[], assets: Asset[], tracks: Tracks[] }[]>([]);
-  const [redoStack, setRedoStack] = useState<{ clips: Clip[], assets: Asset[], tracks: Tracks[] }[]>([]);
+  const [history, setHistory] = useState<{ clips: Clip[], assets: Asset[], tracks: Tracks[], timelineTransitions: TimelineTransition[] }[]>([]);
+  const [redoStack, setRedoStack] = useState<{ clips: Clip[], assets: Asset[], tracks: Tracks[], timelineTransitions: TimelineTransition[] }[]>([]);
 
 
   const [timelineHeight, setTimelineHeight] = useState(300); // Default height
@@ -3287,7 +3310,7 @@ const handleTimelineMouseUp = () => {
    */
   const saveHistory = (currentClips: Clip[], currentAssets: Asset[], tracks: Tracks[]) => {
     setHistory(prev => {
-      const newHistory = [...prev, { clips: currentClips, assets: currentAssets, tracks: tracks }];
+      const newHistory = [...prev, { clips: currentClips, assets: currentAssets, tracks: tracks, timelineTransitions }];
       return newHistory.length > MAX_HISTORY_STEPS ? newHistory.slice(1) : newHistory;
     });
     setRedoStack([]); // New action invalidates the redo path
@@ -3319,12 +3342,13 @@ const handleUndo = () => {
   }
 
   // 4. Gerencia Pilha de Redo (Salva o estado atual antes de voltar)
-  setRedoStack(prev => [...prev, { clips, assets, tracks }]);
+  setRedoStack(prev => [...prev, { clips, assets, tracks, timelineTransitions }]);
 
   // 5. Atualiza os estados
   setClips(previousState.clips);
   setAssets(previousState.assets);
   setTracks(previousState.tracks);
+  setTimelineTransitions(previousState.timelineTransitions);
 
   // 6. Remove do histórico tudo após o ponto para onde voltamos
   const newHistory = history.slice(0, validIndex);
@@ -3343,11 +3367,12 @@ const handleUndo = () => {
     const nextState = redoStack[redoStack.length - 1];
     const newRedoStack = redoStack.slice(0, -1);
 
-    setHistory(prev => [...prev, { clips, assets, tracks }]);
+    setHistory(prev => [...prev, { clips, assets, tracks, timelineTransitions }]);
 
     setClips(nextState.clips);
     setAssets(nextState.assets);
     setTracks(nextState.tracks)
+    setTimelineTransitions(nextState.timelineTransitions);
     setRedoStack(newRedoStack);
     
     showNotify(t('notify.redo'), "success");
@@ -3376,11 +3401,20 @@ const handleUndo = () => {
 
   //undo and redo 
 
-  const lastSavedState = useRef(JSON.stringify({ clips, assets, tracks }));
+  const lastSavedState = useRef(JSON.stringify({ clips, assets, tracks, timelineTransitions }));
+
+  // O projeto recém-aberto é o ponto de partida: sem isto o Ctrl+Z voltava para a timeline
+  // vazia de antes de ele carregar, ou para o projeto aberto anteriormente.
+  const startHistoryFrom = (clips: Clip[], assets: Asset[], tracks: Tracks[], transitions: TimelineTransition[]) => {
+    setHistory([]);
+    setRedoStack([]);
+    isUndoRedoAction.current = false;
+    lastSavedState.current = JSON.stringify({ clips, assets, tracks, timelineTransitions: followClips(transitions, clips) });
+  };
 
 
   useEffect(() => {
-  const currentState = JSON.stringify({ clips, assets, tracks });
+  const currentState = JSON.stringify({ clips, assets, tracks, timelineTransitions });
   
   if (currentState !== lastSavedState.current) {
     // 1. Check if this change was triggered by Undo/Redo
@@ -3405,7 +3439,7 @@ const handleUndo = () => {
 
       return () => clearTimeout(timer);
     }
-    }, [clips, assets]);
+    }, [clips, assets, timelineTransitions]);
   
 
  
@@ -3989,6 +4023,7 @@ const handleSplit = () => {
     firstClip,
     secondClip
   ].sort((a, b) => a.start - b.start)); // Keep in order
+  setTimelineTransitions(prev => splitTransitions(prev, targetClip!.id, secondClip.id));
 
   //Default behavor: Select Right
   setSelectedClipIds([secondClip.id]);
@@ -5419,6 +5454,7 @@ const openProject = async (path: string) => {
     setAssets(parsed.assets || []);
     setTracks(parsed.tracks || []);
     setTimelineTransitions(parsed.timelineTransitions || []);
+    startHistoryFrom(parsed.clips || [], parsed.assets || [], parsed.tracks || [], parsed.timelineTransitions || []);
     restorePlayhead(loadPlayhead(path, parsed.clips || []));
     //setProjectName(parsed.projectName || "Unnamed Project");
 
@@ -5430,6 +5466,7 @@ const openProject = async (path: string) => {
     loadSystemFonts()
   } catch (err) {
     console.log("No previous project file found, starting fresh.");
+    startHistoryFrom([], [], [], []);
     restorePlayhead(0);
     setIsProjectLoaded(true); // Allow saving for new projects too
     setIsSetupOpen(false);
@@ -5629,7 +5666,9 @@ const openProject = async (path: string) => {
     clips.forEach(clip => {
         // If chick is in the playhead we divide it
         if (playheadTime > clip.start && playheadTime < (clip.start + clip.duration)) {
-            processedClips.push(...splitClipAt(clip, playheadTime));
+            const pieces = splitClipAt(clip, playheadTime);
+            processedClips.push(...pieces);
+            setTimelineTransitions(prev => splitTransitions(prev, clip.id, pieces[1].id));
         } else {
             // If it is not in playhead, keep the file
             processedClips.push(clip);
@@ -5681,7 +5720,6 @@ const isSpaceOccupied = (trackId: number, start: number, duration: number, exclu
 
 
 
-const MAX_JUNCTION_GAP = 0.4; // 400 ms
 
 // Os dois clips da junção mais próxima de um instante, se estiverem encostados
 const junctionAt = (trackId: number, time: number): [Clip, Clip] | null => {
@@ -8701,7 +8739,7 @@ return (
           {timelineTransitions.filter(trans => Number(trans.trackId) === Number(track.id)).map(trans => (
           <div
             key={trans.id}
-            className="absolute inset-y-0.5 z-[55]"
+            className="absolute inset-y-0.5 z-[55] pointer-events-none" // a borda dos clips fica embaixo e precisa continuar clicável
             style={{
               left: (trans.junctionTime - trans.durationLeft) * pixelsPerSecond,
               width: (trans.durationLeft + trans.durationRight) * pixelsPerSecond,
@@ -8717,19 +8755,19 @@ return (
               </span>
             </div>
             <div
-              className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize rounded-l-md bg-blue-400/40 hover:bg-blue-400/80 transition-colors"
+              className="absolute left-0 top-0 bottom-0 w-2 pointer-events-auto cursor-ew-resize rounded-l-md bg-blue-400/40 hover:bg-blue-400/80 transition-colors"
               onMouseDown={(e) => startResizingTransition(e, trans.id, 'left')}
             >
               <div className="absolute inset-y-0 left-0.5 w-[2px] bg-blue-300/80 rounded-full my-2" />
             </div>
             <div
-              className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize rounded-r-md bg-blue-400/40 hover:bg-blue-400/80 transition-colors"
+              className="absolute right-0 top-0 bottom-0 w-2 pointer-events-auto cursor-ew-resize rounded-r-md bg-blue-400/40 hover:bg-blue-400/80 transition-colors"
               onMouseDown={(e) => startResizingTransition(e, trans.id, 'right')}
             >
               <div className="absolute inset-y-0 right-0.5 w-[2px] bg-blue-300/80 rounded-full my-2" />
             </div>
             <button
-              className="absolute -top-2 -right-2 w-4 h-4 bg-zinc-900 border border-zinc-700 rounded-full text-zinc-400 hover:text-red-400 hover:border-red-500 flex items-center justify-center text-[10px] font-bold z-20 transition-colors leading-none"
+              className="absolute -top-2 -right-2 w-4 h-4 pointer-events-auto bg-zinc-900 border border-zinc-700 rounded-full text-zinc-400 hover:text-red-400 hover:border-red-500 flex items-center justify-center text-[10px] font-bold z-20 transition-colors leading-none"
               onClick={(e) => {
                 e.stopPropagation();
                 setTimelineTransitions(prev => prev.filter(t => t.id !== trans.id));
