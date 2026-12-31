@@ -352,6 +352,8 @@
     "licenseCCNCtip": "فقط استفادهٔ غیرتجاری — ذکر منبع الزامی است."
   },
   "sidebar": {
+    "hidePanel": "پنهان کردن پنل",
+    "showPanel": "نمایش پنل",
     "mediaLibrary": "کتابخانهٔ رسانه",
     "importMedia": "وارد کردن رسانه",
     "searchAssets": "جستجوی فایل‌ها...",

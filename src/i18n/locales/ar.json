@@ -352,6 +352,8 @@
     "licenseCCNCtip": "للاستخدام غير التجاري فقط — يجب ذكر المصدر."
   },
   "sidebar": {
+    "hidePanel": "إخفاء اللوحة",
+    "showPanel": "إظهار اللوحة",
     "mediaLibrary": "مكتبة الوسائط",
     "importMedia": "استيراد وسائط",
     "searchAssets": "ابحث في الملفات...",

@@ -30,6 +30,8 @@ import {
   ChevronRight,
   ScanSearch,
   Trash2,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { label } from 'framer-motion/client';
 
@@ -135,6 +137,9 @@ export function formatDuration(secs: number): string {
 
 interface ItensAsideProps {
   sidebarWidth: number;
+  /** Só a coluna de ícones fica na tela. */
+  collapsed: boolean;
+  setCollapsed: (collapsed: boolean) => void;
   typeofclip: string | null;
   isResizingSidebar: React.MutableRefObject<boolean>;
   handleImportFile: () => void;
@@ -381,6 +386,8 @@ const DeleteAssetsDialog = ({
 
 export const ItensAside = ({
   sidebarWidth,
+  collapsed,
+  setCollapsed,
   typeofclip,
   isResizingSidebar,
   handleImportFile,
@@ -908,15 +915,26 @@ export const ItensAside = ({
   return (
     <aside
       style={{ width: `${sidebarWidth}px` }}
-      className={`relative flex h-full border-r border-white/5 bg-[#09090b] overflow-hidden select-none
+      className={`relative flex h-full border-r border-white/5 bg-[#09090b] select-none ${collapsed ? 'z-50' /* os rótulos passam da borda */ : 'overflow-hidden'}
       ${isRendering ? 'opacity-40 pointer-events-none select-none' : ''}`}
     >
       {/* --- SIDEBAR NAV (ICON MENU) --- */}
-      <nav className="w-[60px] flex flex-col items-center py-4 gap-4 border-r border-white/5 bg-black/20">
+      <nav className="w-[60px] shrink-0 flex flex-col items-center py-4 gap-[clamp(4px,1.4vh,16px)] border-r border-white/5 bg-black/20">
+        <button
+          type="button"
+          data-toggle-items
+          aria-expanded={!collapsed}
+          aria-label={t(collapsed ? 'sidebar.showPanel' : 'sidebar.hidePanel')}
+          title={t(collapsed ? 'sidebar.showPanel' : 'sidebar.hidePanel')}
+          onClick={() => setCollapsed(!collapsed)}
+          className="flex shrink-0 items-center justify-center w-10 h-10 rounded-xl text-zinc-500 hover:bg-white/5 hover:text-zinc-200 transition-colors"
+        >
+          {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
         {menuOptions.map((item) => (
           <div
             key={item.id}
-            onClick={() => setActiveTab(item.id)}
+            onClick={() => { setActiveTab(item.id); setCollapsed(false); }}
             className={`group relative flex items-center justify-center w-10 h-10 rounded-xl cursor-pointer transition-all ${
               activeTab === item.id 
                 ? colorMap[item.color]
@@ -943,8 +961,8 @@ export const ItensAside = ({
         ))}
       </nav>
 
-      {/* --- CONTENT AREA --- */}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      {/* --- CONTENT AREA --- (escondida, mas montada: a busca e os filtros não se perdem) */}
+      <div className={`flex-1 flex-col min-h-0 overflow-hidden ${collapsed ? 'hidden' : 'flex'}`}>
         {activeTab === 'Media' && (
           <>
             {/* Header: Import & Search */}

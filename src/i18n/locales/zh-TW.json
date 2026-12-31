@@ -352,6 +352,8 @@
     "licenseCCNCtip": "僅限非商業用途 — 需要署名。"
   },
   "sidebar": {
+    "hidePanel": "隱藏面板",
+    "showPanel": "顯示面板",
     "mediaLibrary": "媒體庫",
     "importMedia": "匯入媒體",
     "searchAssets": "搜尋素材...",

@@ -352,6 +352,8 @@
     "licenseCCNCtip": "非営利目的のみ — クレジット表記が必要です。"
   },
   "sidebar": {
+    "hidePanel": "パネルを隠す",
+    "showPanel": "パネルを表示",
     "mediaLibrary": "メディアライブラリ",
     "importMedia": "メディアを読み込む",
     "searchAssets": "素材を検索...",

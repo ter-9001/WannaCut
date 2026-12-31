@@ -352,6 +352,8 @@
     "licenseCCNCtip": "صرف غیر تجارتی استعمال — مصنف کا نام دینا لازمی ہے۔"
   },
   "sidebar": {
+    "hidePanel": "پینل چھپائیں",
+    "showPanel": "پینل دکھائیں",
     "mediaLibrary": "میڈیا لائبریری",
     "importMedia": "میڈیا امپورٹ کریں",
     "searchAssets": "میڈیا تلاش کریں...",

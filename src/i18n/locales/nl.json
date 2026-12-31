@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Alleen niet-commercieel gebruik — naamsvermelding verplicht."
   },
   "sidebar": {
+    "hidePanel": "Paneel verbergen",
+    "showPanel": "Paneel tonen",
     "mediaLibrary": "Mediabibliotheek",
     "importMedia": "Media importeren",
     "searchAssets": "Media zoeken...",

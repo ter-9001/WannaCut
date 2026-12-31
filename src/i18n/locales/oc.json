@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Usatge pas comercial solament — mencion obligatòria."
   },
   "sidebar": {
+    "hidePanel": "Amagar lo panèl",
+    "showPanel": "Afichar lo panèl",
     "mediaLibrary": "Bibliotèca de mèdias",
     "importMedia": "Importar un mèdia",
     "searchAssets": "Cercar de mèdias...",

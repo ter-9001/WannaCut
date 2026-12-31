@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Hanya untuk penggunaan non-komersial — kredit diperlukan."
   },
   "sidebar": {
+    "hidePanel": "Sembunyikan panel",
+    "showPanel": "Tampilkan panel",
     "mediaLibrary": "Pustaka Media",
     "importMedia": "Impor Media",
     "searchAssets": "Cari aset...",

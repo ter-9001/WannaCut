@@ -352,6 +352,8 @@
     "licenseCCNCtip": "फक्त अव्यावसायिक वापर — श्रेय देणे आवश्यक."
   },
   "sidebar": {
+    "hidePanel": "पॅनेल लपवा",
+    "showPanel": "पॅनेल दाखवा",
     "mediaLibrary": "मीडिया लायब्ररी",
     "importMedia": "मीडिया इम्पोर्ट करा",
     "searchAssets": "मीडिया शोधा...",

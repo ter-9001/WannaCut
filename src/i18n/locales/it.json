@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Solo uso non commerciale — attribuzione obbligatoria."
   },
   "sidebar": {
+    "hidePanel": "Nascondi pannello",
+    "showPanel": "Mostra pannello",
     "mediaLibrary": "Libreria multimediale",
     "importMedia": "Importa media",
     "searchAssets": "Cerca media...",

@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Solu usu micca cummerciale — menzione ubligatoria."
   },
   "sidebar": {
+    "hidePanel": "Piattà u pannellu",
+    "showPanel": "Affissà u pannellu",
     "mediaLibrary": "Biblioteca di media",
     "importMedia": "Impurtà un media",
     "searchAssets": "Circà media...",

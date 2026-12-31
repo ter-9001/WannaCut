@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Implij ankenwerzhel hepken — ret eo menegiñ an aozer."
   },
   "sidebar": {
+    "hidePanel": "Kuzhat ar banell",
+    "showPanel": "Diskouez ar banell",
     "mediaLibrary": "Levraoueg vediaoù",
     "importMedia": "Enporzhiañ ur media",
     "searchAssets": "Klask mediaoù...",

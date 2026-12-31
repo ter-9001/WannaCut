@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Para sa non-commercial na gamit lang — kailangan ng credit."
   },
   "sidebar": {
+    "hidePanel": "Itago ang panel",
+    "showPanel": "Ipakita ang panel",
     "mediaLibrary": "Media Library",
     "importMedia": "Mag-import ng Media",
     "searchAssets": "Maghanap ng assets...",

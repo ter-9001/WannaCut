@@ -352,6 +352,8 @@
     "licenseCCNCtip": "ફક્ત બિન-વ્યાવસાયિક ઉપયોગ — ક્રેડિટ જરૂરી છે."
   },
   "sidebar": {
+    "hidePanel": "પેનલ છુપાવો",
+    "showPanel": "પેનલ બતાવો",
     "mediaLibrary": "મીડિયા લાઇબ્રેરી",
     "importMedia": "મીડિયા ઇમ્પોર્ટ કરો",
     "searchAssets": "મીડિયા શોધો...",

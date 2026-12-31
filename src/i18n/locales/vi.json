@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Chỉ dùng cho mục đích phi thương mại — cần ghi công."
   },
   "sidebar": {
+    "hidePanel": "Ẩn bảng",
+    "showPanel": "Hiện bảng",
     "mediaLibrary": "Thư viện Media",
     "importMedia": "Nhập Media",
     "searchAssets": "Tìm kiếm tài nguyên...",

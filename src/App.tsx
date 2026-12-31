@@ -1184,6 +1184,10 @@ const handleSaveSettings = async (newSettings: ProjectSettings) => {
 
   const [sidebarWidth, setSidebarWidth] = useState(256); // 256px is default (w-64)
   const isResizingSidebar = useRef(false);
+  // Painel de itens escondido: sobra só a coluna de ícones (60px). A escolha fica salva.
+  const [itemsCollapsed, setItemsCollapsed] = useState(() => localStorage.getItem('wannacut_items_collapsed') === '1');
+  useEffect(() => { localStorage.setItem('wannacut_items_collapsed', itemsCollapsed ? '1' : '0'); }, [itemsCollapsed]);
+  const itemsWidth = itemsCollapsed ? 60 : sidebarWidth;
 
 
    useEffect(() => {
@@ -2009,7 +2013,7 @@ useEffect(() => {
     // Redimensionar Source Monitor
     if (isResizingSource.current) {
       // Calculamos a largura baseada na distância entre o mouse e o fim da sidebar
-      const newWidth = Math.max(200, Math.min(600, e.clientX - (browserOpen ? browserWidth : sidebarWidth)));
+      const newWidth = Math.max(200, Math.min(600, e.clientX - (browserOpen ? browserWidth : itemsWidth)));
       setSourceWidth(newWidth);
     }
 
@@ -2031,7 +2035,7 @@ useEffect(() => {
     window.removeEventListener('mousemove', handleMouseMove);
     window.removeEventListener('mouseup', handleMouseUp);
   };
-}, [sidebarWidth, browserOpen, browserWidth]); // Adicione sidebarWidth como dependência para cálculo preciso
+}, [itemsWidth, browserOpen, browserWidth]); // Adicione sidebarWidth como dependência para cálculo preciso
 
 //show what audios to play in audio preview
 const updateAudio = (time: number = currentTime) => {
@@ -6936,7 +6940,9 @@ return (
           {/* Com o navegador aberto, os painéis laterais só ficam escondidos: não perdem o estado */}
           <div className={browserOpen ? 'hidden' : 'contents'}>
           <ItensAside 
-            sidebarWidth={sidebarWidth}
+            sidebarWidth={itemsWidth}
+            collapsed={itemsCollapsed}
+            setCollapsed={setItemsCollapsed}
             typeofclip = {knowTypeOfFirstSelectedClip() }
             handleDragStartEffect={handleDragStartEffect}
             handleDragStartTransition = {handleDragStartTransition}

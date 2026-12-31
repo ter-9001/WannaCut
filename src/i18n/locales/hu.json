@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Csak nem kereskedelmi célra — a szerző feltüntetése kötelező."
   },
   "sidebar": {
+    "hidePanel": "Panel elrejtése",
+    "showPanel": "Panel megjelenítése",
     "mediaLibrary": "Médiatár",
     "importMedia": "Média importálása",
     "searchAssets": "Média keresése...",

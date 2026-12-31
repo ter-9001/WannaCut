@@ -355,6 +355,8 @@
     "licenseCCNCtip": "Non-commercial use only — credit required."
   },
   "sidebar": {
+    "hidePanel": "Hide panel",
+    "showPanel": "Show panel",
     "mediaLibrary": "Media Library",
     "importMedia": "Import Media",
     "searchAssets": "Search assets...",

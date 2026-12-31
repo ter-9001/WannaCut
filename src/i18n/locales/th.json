@@ -352,6 +352,8 @@
     "licenseCCNCtip": "ห้ามใช้เชิงพาณิชย์ — ต้องให้เครดิต"
   },
   "sidebar": {
+    "hidePanel": "ซ่อนแผง",
+    "showPanel": "แสดงแผง",
     "mediaLibrary": "คลังสื่อ",
     "importMedia": "นำเข้าสื่อ",
     "searchAssets": "ค้นหาไฟล์...",

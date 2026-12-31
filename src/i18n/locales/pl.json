@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Tylko do użytku niekomercyjnego — wymagane podanie autora."
   },
   "sidebar": {
+    "hidePanel": "Ukryj panel",
+    "showPanel": "Pokaż panel",
     "mediaLibrary": "Biblioteka multimediów",
     "importMedia": "Importuj multimedia",
     "searchAssets": "Szukaj zasobów...",

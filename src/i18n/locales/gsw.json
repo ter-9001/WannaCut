@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Numme nit kommerziell — Nàmesnennung isch Pflicht."
   },
   "sidebar": {
+    "hidePanel": "Beriich usblände",
+    "showPanel": "Beriich iiblände",
     "mediaLibrary": "Mediebibliothek",
     "importMedia": "Medie importiere",
     "searchAssets": "Medie süeche...",

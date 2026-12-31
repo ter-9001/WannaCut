@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Yalnızca ticari olmayan kullanım — kaynak belirtmek zorunludur."
   },
   "sidebar": {
+    "hidePanel": "Paneli gizle",
+    "showPanel": "Paneli göster",
     "mediaLibrary": "Medya Kitaplığı",
     "importMedia": "Medya İçe Aktar",
     "searchAssets": "Medya ara...",

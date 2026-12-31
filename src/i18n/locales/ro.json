@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Doar uz necomercial — menționarea autorului este obligatorie."
   },
   "sidebar": {
+    "hidePanel": "Ascunde panoul",
+    "showPanel": "Afișează panoul",
     "mediaLibrary": "Bibliotecă media",
     "importMedia": "Importă media",
     "searchAssets": "Caută media...",

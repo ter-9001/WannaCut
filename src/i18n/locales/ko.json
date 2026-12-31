@@ -352,6 +352,8 @@
     "licenseCCNCtip": "비상업적 용도로만 사용 가능 — 크레딧 필요."
   },
   "sidebar": {
+    "hidePanel": "패널 숨기기",
+    "showPanel": "패널 표시",
     "mediaLibrary": "미디어 라이브러리",
     "importMedia": "미디어 가져오기",
     "searchAssets": "에셋 검색...",

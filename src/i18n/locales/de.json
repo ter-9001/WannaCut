@@ -352,6 +352,8 @@
     "licenseCCNCtip": "Nur nicht kommerzielle Nutzung — Nennung erforderlich."
   },
   "sidebar": {
+    "hidePanel": "Bereich ausblenden",
+    "showPanel": "Bereich einblenden",
     "mediaLibrary": "Medienbibliothek",
     "importMedia": "Medien importieren",
     "searchAssets": "Medien suchen...",
