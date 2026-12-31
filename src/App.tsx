@@ -7356,24 +7356,22 @@ return (
 
 
           {/* PREVIEW PLAYER */}
-          <section className="flex-1 bg-black flex flex-col items-center justify-center p-8 relative h-full overflow-hidden">
+          <section className="flex-1 bg-black flex flex-col items-center justify-center p-4 relative h-full overflow-hidden">
             
 
 
 
 
               
+                {/* O monitor usa toda a área livre, na proporção do projeto: quando um painel
+                    sai da tela, ele cresce; quando volta, ele encolhe. */}
+                <div className="flex-1 min-h-0 w-full flex items-center justify-center" style={{ containerType: 'size' }}>
                 <div 
                   data-preview-area
-                  className="bg-[#050505] rounded-xl border border-zinc-800 flex items-center justify-center relative group cursor-pointer overflow-hidden shadow-2xl transition-all duration-500 ease-in-out"
+                  className="bg-[#050505] rounded-xl border border-zinc-800 flex items-center justify-center relative group cursor-pointer overflow-hidden shadow-2xl transition-[width] duration-200 ease-out"
                   style={{ 
                     aspectRatio: `${projectConfig.width} / ${projectConfig.height}`,
-                    // Portrait: limita pela altura disponível da section (h-full)
-                    // Landscape/Square: limita pela largura (max-w de 896px)
-                    ...(projectConfig.height > projectConfig.width
-                      ? { height: '100%', maxHeight: '100%', width: 'auto' }
-                      : { width: '100%', maxWidth: '896px' }
-                    )
+                    width: `min(100cqw, calc(100cqh * ${projectConfig.width / projectConfig.height}))`,
                   }}
                   onClick={togglePlay}
                 >
@@ -7475,13 +7473,14 @@ return (
                     )}
                   </div>
                 </div>
+                </div>
 
          
 
             
 
             {/* PLAYER CONTROLS */}
-            <div data-keep-selection className="flex items-center gap-8 mt-6">
+            <div data-keep-selection className="shrink-0 flex items-center gap-8 mt-3">
               <button onClick={() => {seekToNearestCut(-1)}} className="text-zinc-600 hover:text-white transition-colors"><SkipBack size={24} fill="currentColor"/></button>
               <button 
                 onClick={togglePlay}
