@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Klon löschen",
+      "clear": "Klone entfernen",
+      "project": "Bis zum Projektende",
+      "projectHint": "Folgt dem Projekt: Wiederholungen kommen und gehen mit seinen Änderungen",
+      "exact": "Genaue Zeit wählen",
+      "remove": "Schleife entfernen",
+      "tooMany": "Dieser Clip ist zu kurz: höchstens {{max}} Wiederholungen",
+      "created": "Wiederholungen: {{n}}",
+      "break": "Verwandtschaft lösen",
+      "pickHint": "Klicke auf das Lineal oder nutze < >, um das Ende der Schleife zu markieren",
+      "confirm": "Bestätigen"
+    },
+    "addImported": {
+      "title": "An der Abspielposition zur Timeline hinzufügen?",
+      "yes": "Zur Timeline hinzufügen",
+      "no": "Nur in der Bibliothek behalten"
+    },
     "snap": "Einrasten",
     "split": "Schneiden (Alt + S)",
     "snapOn": "Einrasten: AN",
@@ -229,6 +247,16 @@
     "shadowColor": "Schattenfarbe",
     "volume": "Lautstärke",
     "equalizer": "Equalizer",
+    "color": {
+      "title": "Farbe",
+      "hue": "Farbton",
+      "saturation": "Sättigung",
+      "value": "Helligkeit",
+      "wheels": "Farbräder",
+      "shadows": "Schatten",
+      "midtones": "Mitteltöne",
+      "highlights": "Lichter"
+    },
     "opacity": "Deckkraft",
     "speed": "Geschwindigkeit",
     "reverse": "Rückwärts",
@@ -449,6 +477,9 @@
     "access": "Öffnen"
   },
   "effects": {
+    "downloading": "Effekt wird heruntergeladen",
+    "preparing": "Effekt wird vorbereitet",
+    "downloadFailed": "Effekt konnte nicht heruntergeladen werden",
     "video": {
       "camera_shake": "Kamerawackeln",
       "chromatic_aberration": "Chromatische Aberration",

@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}초"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "복제본 삭제",
+      "clear": "복제본 모두 지우기",
+      "project": "프로젝트 끝까지",
+      "projectHint": "프로젝트를 따라갑니다: 변경되면 반복이 추가되거나 제거됩니다",
+      "exact": "정확한 시간 선택",
+      "remove": "루프 제거",
+      "tooMany": "클립이 너무 짧습니다. 최대 {{max}}번 반복할 수 있습니다",
+      "created": "반복: {{n}}",
+      "break": "연결 끊기",
+      "pickHint": "눈금자를 클릭하거나 < > 로 루프가 끝날 위치를 표시하세요",
+      "confirm": "확인"
+    },
+    "addImported": {
+      "title": "재생 헤드 위치에 타임라인으로 추가할까요?",
+      "yes": "타임라인에 추가",
+      "no": "라이브러리에만 두기"
+    },
     "snap": "스냅",
     "split": "분할 (Alt + S)",
     "snapOn": "스냅: 켜짐",
@@ -229,6 +247,16 @@
     "shadowColor": "그림자 색상",
     "volume": "볼륨",
     "equalizer": "이퀄라이저",
+    "color": {
+      "title": "색상",
+      "hue": "색조",
+      "saturation": "채도",
+      "value": "밝기",
+      "wheels": "컬러 휠",
+      "shadows": "어두운 영역",
+      "midtones": "중간 톤",
+      "highlights": "밝은 영역"
+    },
     "opacity": "불투명도",
     "speed": "속도",
     "reverse": "반전",
@@ -449,6 +477,9 @@
     "access": "액세스"
   },
   "effects": {
+    "downloading": "효과 다운로드 중",
+    "preparing": "효과 준비 중",
+    "downloadFailed": "효과를 다운로드하지 못했습니다",
     "video": {
       "camera_shake": "카메라 흔들림",
       "chromatic_aberration": "색수차",

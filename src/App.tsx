@@ -74,7 +74,11 @@ import {
   VolumeOff,
   VolumeIcon,
   LocateFixed,
-  Scissors as SubclipIcon
+  Scissors as SubclipIcon,
+  Flag,
+  Repeat,
+  FolderPlus,
+  Unlink
   
 } from 'lucide-react';
 
@@ -83,8 +87,13 @@ import Notifications, { NotificationsRef } from './components/Notification';
 import { getDrawFrameFunction, exportVideo, RenderEngineContext } from './renderBridge';
 import { SettingsModal } from './components/SettingsModal';
 import { PropertiesAside } from '@/components/PropertiesAside';
+import type { ColorGrade } from '@/colorGrade';
 import { RadialProperties } from '@/components/RadialProperties';
 import { followClips, MAX_JUNCTION_GAP, splitTransitions } from '@/transitions';
+import { countClones, MAX_CLONES, syncLoops, takeClone, type ClipLoop } from '@/loops';
+import { EFFECT_VIDEOS, EFFECT_VIDEO_INTENSITY } from '@/effectVideos';
+import { EffectDownloads } from './components/EffectDownloads';
+import { PointPopup, type PopupOption } from './components/PointPopup';
 import { useDragAutoScroll } from './dragAutoScroll';
 import { RadialItems, type ItemsTarget, type NewItem } from '@/components/RadialItems';
 import { BrowserPanel, type BrowserItem } from './components/BrowserPanel';
@@ -98,7 +107,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { aside, form, track } from 'framer-motion/client';
-import { mediaServerUrl, onPreviewProxyReady, preparePreview, resetPreview } from './Render/Render';
+import { mediaServerUrl, onEffectVideoReady, onPreviewProxyReady, preparePreview, resetPreview } from './Render/Render';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { ExportModal, ExportFormat } from './components/ExportModal';
@@ -175,6 +184,7 @@ export interface Clip {
   fadeinAudio?: number;
   fadeoutAudio?: number;
   eq?: number[]; // equalizador: dB de cada faixa de EQ_BANDS
+  colorGrade?: ColorGrade; // HSV e rodas de cor
   dimensions?: Position | null;
   scale?: number;
   effects?: Object[];
@@ -211,6 +221,11 @@ export interface Clip {
     invert?: boolean;
   } | null;
 
+  /** Este clip se repete na faixa (loops.ts). */
+  loop?: ClipLoop | null;
+  /** Repetição feita por um loop: id do clip original. Não é editável. */
+  loopOf?: string;
+
 activeKeyframeView?:
   | 'volume' | 'opacity' | 'speed' | 'rotation3d' | 'position' | 'zoom'
   | 'mask.x' | 'mask.y' | 'mask.scaleX' | 'mask.scaleY'
@@ -240,6 +255,7 @@ const applyCopiedEffects = (clip: Clip, copied: any): Clip => {
   }
 
   if (copied.eq) updated.eq = [...copied.eq];
+  if (copied.colorGrade) updated.colorGrade = structuredClone(copied.colorGrade);
 
   return updated;
 };
@@ -614,7 +630,14 @@ export default function App() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [DownloadYTprogress, setDownloadYTprogress] = useState(0);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const [clips, setRawClips] = useState<Clip[]>([]);
+  // Toda mudança passa por aqui: as repetições dos loops são refeitas a partir dos originais.
+  const splitClipRef = useRef<(clip: Clip, at: number) => [Clip, Clip]>((clip) => [clip, clip]);
+  const setClips = useCallback((update: React.SetStateAction<Clip[]>) => {
+    setRawClips(prev => syncLoops(typeof update === 'function' ? update(prev) : update, splitClipRef.current));
+  }, []);
+  // O que o usuário edita: sem as repetições, que dão lugar a qualquer clip de verdade
+  const realClips = useMemo(() => clips.filter(c => !c.loopOf), [clips]);
   const [tracks, setTracks] = useState<Tracks[]>([]);
   // ─── Multi-project render state ──────────────────────────────────────────────
   interface RenderStatus {
@@ -842,6 +865,7 @@ const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
 
   // Percorremos os clipes visíveis (do topo para baixo)
   for (const clip of topClips.current) {
+    if (clip.loopOf) continue;
     const pos = getInterpolatedValueWithFades(currentTime, clip, 'position') as Position;
     
     // Precisamos saber a largura/altura do asset (img) que o drawFrame usou
@@ -1459,6 +1483,25 @@ useEffect(() => {
 //context menu of clips (right click mouse)
 
 const [contextMenu, setContextMenu] = useState<{ x: number, y: number, type: any, clip: Clip } | null>(null);
+// Pergunta aberta onde o mouse está; `onDismiss` roda se fechar sem escolher
+const [pointPopup, setPointPopup] = useState<{ x: number; y: number; title: string; detail?: string; options: PopupOption[]; onDismiss?: () => void } | null>(null);
+const pointer = useRef({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+useEffect(() => {
+  const track = (e: PointerEvent) => { pointer.current = { x: e.clientX, y: e.clientY }; };
+  window.addEventListener('pointermove', track, true);
+  window.addEventListener('pointerdown', track, true);
+  return () => {
+    window.removeEventListener('pointermove', track, true);
+    window.removeEventListener('pointerdown', track, true);
+  };
+}, []);
+
+// Clip do loop que está esperando a marca na régua
+const [loopPick, setLoopPick] = useState<string | null>(null);
+const loopPickRef = useRef<string | null>(null);
+loopPickRef.current = loopPick;
+const confirmLoopPickRef = useRef(() => {});
+
 const [activeSubmenu, setActiveSubmenu] = useState<'vocalRemover' | 'keyframable' | 'mask' | null>(null);
 
 // Vocal Remover download modal
@@ -1490,7 +1533,7 @@ const cleanEmptySpace = (trackId: number, clickTime: number) => {
 
   // 4. Clips que estão DEPOIS do espaço clicado (começam após gapStart)
   // e que de fato têm um gap (não estão colados no clipBefore)
-  const clipsAfter = trackClips.filter(c => c.start >= clickTime);
+  const clipsAfter = trackClips.filter(c => !c.loopOf && c.start >= clickTime);
 
   if (clipsAfter.length === 0) return; // nada para mover
 
@@ -1938,7 +1981,10 @@ const makeSortClips = (nowclips: null | Clip[] = null) => {
       type: c.type ? c.type : knowTypeByAssetName(c.name),
       mute: c.mute ?? false,
       beginmoment: sanitizeNumber(c.beginmoment),
-      duration: sanitizeNumber(c.duration),
+      // Nos loops arredonda o fim: arredondar a duração deixava um vão entre as repetições
+      duration: c.loop || c.loopOf
+        ? sanitizeNumber(sanitizeNumber(c.start + c.duration) - sanitizeNumber(c.start))
+        : sanitizeNumber(c.duration),
       start: sanitizeNumber(c.start)
     };
   });
@@ -2767,6 +2813,14 @@ useEffect(() => {
   return () => { unlisten.then(stop => stop()); };
 }, []);
 
+// O vídeo de um efeito terminou de baixar: com o preview parado, nada mais o desenharia.
+const redrawRef = useRef(() => {});
+redrawRef.current = () => { if (!isPlaying && !isSetupOpen) newDrawFrame(); };
+useEffect(() => {
+  onEffectVideoReady(() => redrawRef.current());
+  return () => onEffectVideoReady(null);
+}, []);
+
 const seekToNearestCut = (direction: 1 | -1) => {
   const currentTime = currentTimeRef.current;
   let targetTime: number | null = null;
@@ -2824,7 +2878,7 @@ useEffect(() => {
   const generateTimelineThumbs = async () => {
     if (!currentProjectPath) return;
 
-    for (const clip of clips) {
+    for (const clip of realClips) {
       // It only generates if it's a video and if it's not already in the cache (or if the time has changed).
       const cacheKey = `${clip.id}-${clip.beginmoment}-${clip.duration}`;
 
@@ -2926,9 +2980,9 @@ useEffect(() => {
 
 
 useEffect(() => {
-  if (clips.length === 0) return;
+  if (realClips.length === 0) return;
 
-  const uniqueClips = clips.reduce((acc: Clip[], current) => {
+  const uniqueClips = realClips.reduce((acc: Clip[], current) => {
     // 1. Check if a clip with the same ID already exists
     const duplicateId = acc.find(c => c.id === current.id);
     
@@ -2954,10 +3008,10 @@ useEffect(() => {
   }, []);
 
   // Only update the state if the array length changed (prevents infinite loops)
-  if (uniqueClips.length !== clips.length) {
+  if (uniqueClips.length !== realClips.length) {
     setClips(uniqueClips);
   }
-}, [clips]);
+}, [realClips]);
 
 // Function to move playhead
 const handlePlayheadMouseDown = (e: React.MouseEvent) => {
@@ -3141,7 +3195,7 @@ const getThumbnail = async (
 const handleCopy = () => {
   if (selectedClipIds.length === 0) return;
   
-  const selectedClips = clips.filter(c => selectedClipIds.includes(c.id));
+  const selectedClips = realClips.filter(c => selectedClipIds.includes(c.id));
   
   // Update the REF immediately (synchronously)
   clipboardRef.current = selectedClips;
@@ -3201,6 +3255,7 @@ const handlePaste = () => {
     const newClipId = crypto.randomUUID();
     const pastedClip: Clip = {
       ...originalClip,
+      loop: null,
       id: newClipId,
       start: currentTime, // Apply the calculated time here
       trackId: targetTrack
@@ -3254,7 +3309,7 @@ const handleTimelineMouseMove = (e: React.MouseEvent) => {
   // Organize tracks as they are rendered to determine their order
   const tracksid = order_tracks().map((track) => ( track.id)) 
 
-  const collidingClips = clips.filter(clip => {
+  const collidingClips = realClips.filter(clip => {
 
     const indexofTrack = tracksid.indexOf(clip.trackId)
 
@@ -3462,7 +3517,7 @@ const handleUndo = () => {
     if (!targetClip) return { minStart: 0, maxDuration: 40 };
 
     // 1. Get all other clips on the same track
-    const trackClips = clips
+    const trackClips = realClips
       .filter(c => c.trackId === targetClip.trackId && c.id !== clipId)
       .sort((a, b) => a.start - b.start);
 
@@ -3754,6 +3809,16 @@ const handleResize = (id: string, deltaX: number, side: 'left' | 'right') => {
         return; 
       }
 
+      // Marcando o fim de um loop: só a navegação funciona
+      if (loopPickRef.current) {
+        const navigation = ['next_cut', 'prev_cut', 'go_to_playhead', 'frame_forward', 'frame_back'];
+        if (e.code !== 'Space' && !navigation.some(id => matchShortcut(e, id))) {
+          if (e.key === 'Escape') setLoopPick(null);
+          if (e.key === 'Enter' && !(e.target as HTMLElement).closest?.('button')) confirmLoopPickRef.current();
+          return;
+        }
+      }
+
       if (e.key === 'Delete' || e.key === 'Backspace') {
         // Deleting an asset also removes its file from disk, which undo can't restore,
         // so ask first (the dialog lives in ItensAside)
@@ -3975,7 +4040,8 @@ const splitClipAt = (clip: Clip, at: number): [Clip, Clip] => {
   }
 
   return [
-    { ...clip, duration: offset, originalduration: mediaAtCut },
+    // O loop fica com o último pedaço: as repetições vêm depois dele
+    { ...clip, loop: null, duration: offset, originalduration: mediaAtCut },
     {
       ...clip,
       id: crypto.randomUUID(),
@@ -3988,6 +4054,8 @@ const splitClipAt = (clip: Clip, at: number): [Clip, Clip] => {
   ];
 };
 
+splitClipRef.current = splitClipAt;
+
 const handleSplit = () => {
   const playheadTime = currentTimeRef.current ? currentTimeRef.current : 0;
 
@@ -3995,7 +4063,7 @@ const handleSplit = () => {
   //console.log('playheadtime', playheadTime)
 
   // 1. Find  clips at playhead
-  const clipsAtPlayhead = clips.filter(c => 
+  const clipsAtPlayhead = realClips.filter(c => 
     playheadTime > c.start && 
     playheadTime < (c.start + c.duration)
   );
@@ -4052,7 +4120,7 @@ const handleSplit = () => {
     if (!isSnapEnabled || trackId === null) return currentTime;
 
     // 1. Get all other clips on this track
-    const trackClips = clips
+    const trackClips = realClips
       .filter(c => c.trackId === trackId && c.id !== excludeId)
       .sort((a, b) => a.start - b.start);
 
@@ -4281,6 +4349,7 @@ const applyToClip = async (targetClipId: string, effectDataRaw: string, transiti
                 name: data.effectId, 
                 category: data.category,
                 // Tremor leve, pra aparecer assim que é aplicado (% da tela e Hz)
+                ...(EFFECT_VIDEOS.some(v => v.id === data.effectId) && { intensity: EFFECT_VIDEO_INTENSITY }),
                 ...(data.effectId === 'camera_shake' && { vIntensity: 2, hIntensity: 2, frequency: 3 }),
                 instanceId: crypto.randomUUID() // Use um ID único para cada instância
               }
@@ -4843,6 +4912,7 @@ const createClipOnNewTrack =  async (assetName: string, dropTime: number, beginm
 const handleDropOnEmptyArea = (e: React.DragEvent) => {
   e.preventDefault();
   e.stopPropagation();
+  if (loopPickRef.current) return;
 
   // 1. Coleta dados do JSON (Subclips ou Fontes do Sidebar)
   const jsonData = e.dataTransfer.getData("application/json") || null;
@@ -4886,6 +4956,17 @@ const handleDropOnEmptyArea = (e: React.DragEvent) => {
    */
   // Sem nenhuma track, qualquer ponto da timeline serve: o drop cria a primeira.
   if (tracks.length === 0 || relativeY < -margin || relativeY > totalTracksHeight + margin) {
+    // Um clip da timeline só muda de faixa: criado de novo, ele perdia loop, efeitos e keyframes.
+    const moved = e.dataTransfer.getData("isTimelineClip") === "true" && realClips.find(c => c.id === deleteClipId);
+    if (moved) {
+      const newTrackId = Math.max(-1, ...tracks.map(tr => tr.id)) + 1;
+      const start = Math.max(0, dropTime - parseFloat(e.dataTransfer.getData("clickOffset") || "0"));
+      saveHistory(clips, assets, tracks);
+      setTracks(prev => [...prev, { id: newTrackId, type: whatType as Tracks['type'] }]);
+      setClips(prev => prev.map(c => (c.id === moved.id ? { ...c, trackId: newTrackId, start } : c)));
+      setDeleteClipId(null);
+      return;
+    }
     
     // Chamamos a função de criação de nova track passando o tipo explicitamente
     // Note: Adicionei o parâmetro 'whatType' para que a nova track já nasça com o tipo certo
@@ -4981,7 +5062,7 @@ const handleNativeDrop = async (paths: string[], mouseX: number, mouseY: number)
   
   //console.log(`Mouse X: ${mouseX}, Rect Left: ${rect.left}, Scroll: ${scrollLeft}, Final Time: ${dropTime}`);
   
-  if (isOutsideTimeline) {
+  if (isOutsideTimeline || loopPickRef.current) {
     for (const path of paths) {
       try {
 
@@ -5673,7 +5754,7 @@ const openProject = async (path: string) => {
     
     let processedClips: Clip[] = [];
     
-    clips.forEach(clip => {
+    realClips.forEach(clip => {
         // If chick is in the playhead we divide it
         if (playheadTime > clip.start && playheadTime < (clip.start + clip.duration)) {
             const pieces = splitClipAt(clip, playheadTime);
@@ -5713,11 +5794,11 @@ const openProject = async (path: string) => {
 
 
 
-const isSpaceOccupied = (trackId: number, start: number, duration: number, excludeId: string | null = null) => {
+const isSpaceOccupied = (trackId: number, start: number, duration: number, excludeId: string | null = null, countLoops = false) => {
     const newEnd = start + duration;
     const EPSILON = 0.01; 
 
-    return clips.some(clip => {
+    return (countLoops ? clips : realClips).some(clip => {
       if (excludeId !== null && clip.id === excludeId) return false;
       if (clip.trackId !== trackId) return false;
 
@@ -5733,7 +5814,7 @@ const isSpaceOccupied = (trackId: number, start: number, duration: number, exclu
 
 // Os dois clips da junção mais próxima de um instante, se estiverem encostados
 const junctionAt = (trackId: number, time: number): [Clip, Clip] | null => {
-  const trackClips = clips.filter(c => Number(c.trackId) === Number(trackId)).sort((a, b) => a.start - b.start);
+  const trackClips = realClips.filter(c => Number(c.trackId) === Number(trackId)).sort((a, b) => a.start - b.start);
   let best: [Clip, Clip] | null = null;
   let bestDistance = Infinity;
   for (let i = 0; i < trackClips.length - 1; i++) {
@@ -5747,7 +5828,7 @@ const junctionAt = (trackId: number, time: number): [Clip, Clip] | null => {
 
 // Clips encostados (até 400 ms) antes e depois deste, na mesma track
 const neighborsOf = (clip: Clip) => {
-  const trackClips = clips.filter(c => Number(c.trackId) === Number(clip.trackId)).sort((a, b) => a.start - b.start);
+  const trackClips = realClips.filter(c => Number(c.trackId) === Number(clip.trackId)).sort((a, b) => a.start - b.start);
   const i = trackClips.findIndex(c => c.id === clip.id);
   const touching = (a?: Clip, b?: Clip) => !!a && !!b && b.start - (a.start + a.duration) <= MAX_JUNCTION_GAP;
   return {
@@ -5862,15 +5943,145 @@ const readMedia = async (name: string) => {
 // espaço livre. Se nenhuma tiver, cria outra.
 const placeAtTime = (name: string, time: number, media: Awaited<ReturnType<typeof readMedia>>) => {
   const type = knowTypeByAssetName(name, true);
-  const track = order_tracks().find(tr => !tr.lock && tr.type === type && !isSpaceOccupied(tr.id, time, media.sourceDuration));
+  const track = order_tracks().find(tr => !tr.lock && tr.type === type && !isSpaceOccupied(tr.id, time, media.sourceDuration, null, true));
   saveHistory(clips, assets, tracks);
   setDeleteClipId(null); // sobra de um arraste cancelado apagaria aquele clip
   placeNewItem(track?.id ?? null, time, name, { ...media, duration: media.sourceDuration });
 };
 
+// ── ARQUIVOS IMPORTADOS PELO MENU CIRCULAR ─────────────────────────────────
+
+// Um depois do outro a partir de `time`. Ficam na faixa clicada se couberem nela; o clique
+// fora das faixas (trackId null), ou uma faixa de outro tipo ou ocupada, cria uma nova.
+const placeImported = (media: ({ name: string } & Awaited<ReturnType<typeof readMedia>>)[], trackId: number | null, time: number) => {
+  const newTracks: Tracks[] = [];
+  const newClips: Clip[] = [];
+  let nextId = Math.max(-1, ...tracks.map(tr => tr.id)) + 1;
+
+  for (const type of ['video', 'audio'] as const) {
+    const items = media
+      .filter(m => knowTypeByAssetName(m.name, true) === type)
+      .map(m => ({ ...m, duration: Math.min(m.sourceDuration || 10, 10) }));
+    if (!items.length) continue;
+
+    const total = items.reduce((sum, m) => sum + m.duration, 0);
+    const clicked = tracks.find(tr => tr.id === trackId && tr.type === type && !tr.lock);
+    const fits = clicked && !isSpaceOccupied(clicked.id, time, total, null, true);
+    const target = fits ? clicked.id : nextId++;
+    if (!fits) newTracks.push({ id: target, type });
+
+    let start = time;
+    for (const { name, duration, sourceDuration, dimensions } of items) {
+      newClips.push({
+        id: crypto.randomUUID(), name, start, duration, originalduration: duration, beginmoment: 0,
+        color: getRandomColor(), trackId: target, maxduration: sourceDuration || 10, dimensions, scale: 1, type,
+      });
+      start += duration;
+    }
+  }
+  if (!newClips.length) return;
+  saveHistory(clips, assets, tracks);
+  if (newTracks.length) setTracks(prev => [...prev, ...newTracks]);
+  setClips(prev => [...prev, ...newClips]);
+};
+
+const offerToPlace = (names: string[], { trackId }: ItemsTarget) => new Promise<boolean>(resolve => {
+  const close = (placed: boolean) => { setPointPopup(null); resolve(placed); };
+  const projectPath = currentProjectPath;
+  setPointPopup({
+    ...pointer.current,
+    title: t('timeline.addImported.title'),
+    detail: names.join(', '),
+    onDismiss: () => resolve(false),
+    options: [
+      { label: t('timeline.addImported.yes'), hint: formatTime(currentTimeRef.current), Icon: Plus, primary: true, onPick: async () => {
+        close(true);
+        const time = currentTimeRef.current;
+        const media = await Promise.all(names.map(async name => ({ name, ...await readMedia(name) })));
+        // Ler as medidas demora: vale a timeline de agora, e não a do clique
+        const editor = editorRef.current;
+        if (editor.projectPath === projectPath) editor.placeImported(media, trackId, time);
+      } },
+      { label: t('timeline.addImported.no'), Icon: FolderPlus, onPick: () => close(false) },
+    ],
+  });
+});
+
+// ── LOOP ───────────────────────────────────────────────────────────────────
+
+const setLoop = (clipId: string, loop: ClipLoop | null) =>
+  setClips(prev => prev.map(c => (c.id === clipId ? { ...c, loop } : c)));
+
+// Liga o loop; recusa quando um clip curtinho viraria milhares deles
+const startLoop = (clip: Clip, until: number | null): boolean => {
+  const count = countClones(clip, realClips, until);
+  if (count > MAX_CLONES) {
+    showNotify(t('timeline.loop.tooMany', { max: MAX_CLONES }), 'error');
+    return false;
+  }
+  setLoop(clip.id, { until });
+  showNotify(t('timeline.loop.created', { n: count }), 'success');
+  return true;
+};
+
+const openLoopPopup = (clip: Clip, x: number, y: number) => {
+  const pick = (run: () => void) => () => { setPointPopup(null); run(); };
+  setPointPopup({
+    x, y, title: 'Loop', detail: clip.name,
+    options: [
+      { label: t('timeline.loop.project'), hint: t('timeline.loop.projectHint'), Icon: Repeat, primary: true, onPick: pick(() => startLoop(clip, null)) },
+      { label: t('timeline.loop.exact'), Icon: Flag, onPick: pick(() => pickLoopEnd(clip)) },
+      ...(clip.loop ? [{ label: t('timeline.loop.remove'), Icon: X, danger: true, onPick: pick(() => setLoop(clip.id, null)) }] : []),
+    ],
+  });
+};
+
+// A marca é a própria agulha: clicar na régua ou usar < > muda os dois juntos
+const pickLoopEnd = (clip: Clip) => {
+  setIsPlaying(false);
+  setRadialTarget(null);
+  setItemsTarget(null);
+  setLoopPick(clip.id);
+  const end = clip.start + clip.duration;
+  if (clip.loop?.until) seekTo(clip.loop.until);
+  else if (currentTimeRef.current <= end) seekTo(end + clip.duration);
+  setTimeout(scrollToPlayhead, 0);
+};
+
+const loopPickClip = loopPick ? realClips.find(c => c.id === loopPick) ?? null : null;
+const loopPickFrom = loopPickClip ? loopPickClip.start + loopPickClip.duration : 0;
+const loopPickValid = currentTime - loopPickFrom > 0.05;
+confirmLoopPickRef.current = () => {
+  if (!loopPickClip || currentTimeRef.current - loopPickFrom <= 0.05) return;
+  if (startLoop(loopPickClip, currentTimeRef.current)) setLoopPick(null);
+};
+useEffect(() => {
+  if (loopPick && (!loopPickClip || isRendering || isSetupOpen)) setLoopPick(null);
+}, [loopPick, loopPickClip, isRendering, isSetupOpen]);
+
+const openCloneMenu = (e: React.MouseEvent, clone: Clip) => {
+  e.preventDefault();
+  e.stopPropagation();
+  setPointPopup({
+    x: e.clientX, y: e.clientY, title: 'Loop', detail: clone.name,
+    options: [
+      { label: t('timeline.loop.break'), Icon: Unlink, primary: true, onPick: () => {
+        setPointPopup(null);
+        const newId = crypto.randomUUID();
+        setClips(prev => takeClone(prev, clone.id, newId));
+        setSelectedClipIds([newId]);
+      } },
+      { label: t('timeline.loop.deleteClone'), Icon: X, danger: true, onPick: () => {
+        setPointPopup(null);
+        setClips(prev => takeClone(prev, clone.id));
+      } },
+    ],
+  });
+};
+
 // Estado atual do editor, para tarefas que terminam muito depois do clique
-const editorRef = useRef({ projectPath: null as String | null, placeAtTime });
-editorRef.current = { projectPath: isProjectLoaded ? currentProjectPath : null, placeAtTime };
+const editorRef = useRef({ projectPath: null as String | null, placeAtTime, placeImported });
+editorRef.current = { projectPath: isProjectLoaded ? currentProjectPath : null, placeAtTime, placeImported };
 
 const insertItem = async (item: NewItem, { trackId, time }: ItemsTarget) => {
   saveHistory(clips, assets, tracks);
@@ -5882,7 +6093,7 @@ const insertItem = async (item: NewItem, { trackId, time }: ItemsTarget) => {
   const { sourceDuration, dimensions } = await readMedia(item.name);
 
   // Entre dois clips, entra só o pedaço que cabe no espaço clicado
-  const next = clips.filter(c => c.trackId === trackId && c.start >= time).sort((a, b) => a.start - b.start)[0];
+  const next = realClips.filter(c => c.trackId === trackId && c.start >= time).sort((a, b) => a.start - b.start)[0];
   const room = next ? next.start - time : Infinity;
   const sameType = tracks.find(t => t.id === trackId)?.type === knowTypeByAssetName(item.name, true);
   const duration = sameType && room >= 0.5 && room < Math.min(sourceDuration, 10) ? room : undefined;
@@ -5960,7 +6171,7 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
     const anchorClip = clips.find(c => c.id === deleteClipId);
     const trackOffset = anchorClip ? trackId - anchorClip.trackId : 0;
 
-    const otherClips = clips.filter(c => !selectedClipIds.includes(c.id));
+    const otherClips = realClips.filter(c => !selectedClipIds.includes(c.id));
     const tracksIds = tracks.map(t => t.id);
     let maxTrackId = Math.max(...tracksIds, trackId);
     
@@ -6018,7 +6229,8 @@ const handleDropOnTimeline = (e: React.DragEvent, trackId: number) => {
 
 
 
-const handleImportFile = async () => {
+const handleImportFile = async (): Promise<string[]> => {
+  const importedNames: string[] = [];
   try {
     // Restore last used folder (if any)
     const lastFolder = localStorage.getItem("wannacut_last_import_folder") || undefined;
@@ -6033,12 +6245,12 @@ const handleImportFile = async () => {
       }]
     });
 
-    if (!selected) return;
+    if (!selected) return [];
 
     // Normalise to array whether the user picked one or many files
     const filePaths: string[] = Array.isArray(selected) ? selected : [selected];
 
-    if (filePaths.length === 0) return;
+    if (filePaths.length === 0) return [];
 
     // Persist the folder of the first selected file for next time
     const firstDir = filePaths[0].replace(/[\\/][^\\/]+$/, '');
@@ -6072,6 +6284,7 @@ const handleImportFile = async () => {
       // 3. Copy file to project
       await invoke('import_asset', { projectPath: currentProjectPath, filePath });
       imported++;
+      importedNames.push(fileName);
 
       // 4. Enrich asynchronously - thumbnail + duration + dimensions appear as soon as ready
       (async () => {
@@ -6140,6 +6353,7 @@ const handleImportFile = async () => {
     console.error(err);
     showNotify(t('notify.fileSelectError'), "error");
   }
+  return importedNames;
 };
 
 
@@ -6175,7 +6389,7 @@ const handleImportFile = async () => {
 const getMaxDurationForClip = (targetClip: Clip, allClips: Clip[]): number => {
   const ABSOLUTE_MAX = 7200; // 2 hours
   const nextClip = allClips
-    .filter(c => c.trackId === targetClip.trackId && c.id !== targetClip.id && c.start > targetClip.start)
+    .filter(c => !c.loopOf && c.trackId === targetClip.trackId && c.id !== targetClip.id && c.start > targetClip.start)
     .sort((a, b) => a.start - b.start)[0];
   return nextClip ? nextClip.start - targetClip.start : ABSOLUTE_MAX;
 };
@@ -7476,6 +7690,8 @@ return (
 
                   
                   
+                  <EffectDownloads />
+
                   {/* Ícones de Play/Pause centralizados */}
                   <div className="z-10 pointer-events-none">
                     {isPlaying ? (
@@ -7535,7 +7751,7 @@ return (
       </div>
 
       <RadialProperties
-        target={isRendering ? null : radialTarget}
+        target={isRendering || loopPick ? null : radialTarget}
         currentProjectPath={currentProjectPath as string | null}
         onClose={closeRadial}
         clips={clips}
@@ -7551,13 +7767,19 @@ return (
         transitions={timelineTransitions}
         setTransitions={setTimelineTransitions}
         addEffect={(clipId, effectId, category) => applyToClip(clipId, JSON.stringify({ effectId, category }))}
+        canUsePro={() => hasPlanAccess(settingsFolder, 'pro', true)}
+        askForPro={() => { closeRadial(); setSelectedUpgrade('pro'); setIsPlanModalOpen(true); }}
         neighborsOf={neighborsOf}
         addTransition={addTransition}
         lockedTracks={tracks.filter(tr => tr.lock).map(tr => Number(tr.id))}
       />
 
+      {pointPopup && (
+        <PointPopup {...pointPopup} onClose={() => { pointPopup.onDismiss?.(); setPointPopup(null); }} />
+      )}
+
       <RadialItems
-        target={isRendering ? null : itemsTarget}
+        target={isRendering || loopPick ? null : itemsTarget}
         onClose={closeItems}
         assets={assets}
         availableFonts={availableFonts}
@@ -7570,6 +7792,7 @@ return (
         loadSystemFonts={loadSystemFonts}
         showNotify={showNotify}
         insertItem={insertItem}
+        offerToPlace={offerToPlace}
         openSubclip={openSubclip}
         openBrowser={() => setBrowserOpen(true)}
       />
@@ -7591,6 +7814,22 @@ return (
             }}
             className="absolute -top-1 left-0 w-full h-2 cursor-row-resize z-[60] hover:bg-blue-500/40 transition-colors"
           />
+
+          {/* Marcando o fim de um loop: a barra cobre as ferramentas */}
+          {loopPickClip && (
+            <div data-keep-selection data-loop-pick className="absolute inset-x-0 top-0 z-50 flex h-10 items-center gap-4 border-b border-violet-500/50 bg-violet-950 px-4 text-white">
+              <Repeat size={14} className="shrink-0 text-violet-300" />
+              <span className="min-w-0 truncate text-[11px] font-bold">{t('timeline.loop.pickHint')}</span>
+              <span className="ml-auto shrink-0 rounded bg-black/40 px-3 py-1 font-mono text-[11px] font-bold">{formatTime(currentTime)}</span>
+              <button type="button" disabled={!loopPickValid} onClick={() => confirmLoopPickRef.current()}
+                className="shrink-0 rounded-md bg-violet-600 px-3 py-1.5 text-[10px] font-black uppercase transition-colors hover:bg-violet-500 disabled:opacity-40">
+                {t('timeline.loop.confirm')}
+              </button>
+              <button type="button" onClick={() => setLoopPick(null)} className="shrink-0 rounded-md bg-white/10 px-3 py-1.5 text-[10px] font-black uppercase transition-colors hover:bg-white/20">
+                {t('deleteAsset.cancel')}
+              </button>
+            </div>
+          )}
 
           {/* Timeline Toolbar */}
           <div data-keep-selection className="h-10 border-b border-zinc-900 flex items-center px-4 justify-between bg-[#0e0e0e] shrink-0">
@@ -7724,6 +7963,12 @@ return (
 
     >
       <TimelineRuler totalDuration={totalDuration} pixelsPerSecond={pixelsPerSecond} />
+      {loopPickClip && (
+        <div aria-hidden className={`pointer-events-none absolute inset-y-0 border-r-2 ${loopPickValid ? 'border-violet-400 bg-violet-500/30' : 'border-red-400'}`}
+          style={{ left: Math.min(loopPickFrom, currentTime) * pixelsPerSecond, width: Math.max(0, currentTime - loopPickFrom) * pixelsPerSecond }}>
+          <Flag size={14} fill="currentColor" className={`absolute left-full top-0 ml-0.5 ${loopPickValid ? 'text-violet-300' : 'text-red-400'}`} />
+        </div>
+      )}
     </div>
   </div>
 
@@ -7761,7 +8006,7 @@ return (
   })
   // 3. Maps to the component
   .map((track, index) => (
-      <div key={track.id} className="flex gap-2 group">
+      <div key={track.id} className={`flex gap-2 group ${loopPick ? 'opacity-40 pointer-events-none select-none' : ''}`}>
         
         {/* ASIDE: Icons Track and id */}
         <div  ref={asidetrack} className="w-48 shrink-0 bg-zinc-900/40 border border-zinc-800/40 rounded-md flex items-center px-3 gap-3"
@@ -7945,6 +8190,20 @@ return (
           {/* Clips filtrados por track.id */}
           {clips.filter(c => Number(c.trackId) === Number(track.id)).map((clip) => {
             
+
+            // Repetição de um loop: só mostra onde está. Cliques e itens soltos passam para a faixa.
+            if (clip.loopOf) return (
+              <div
+                key={clip.id} data-loop-clone={clip.loopOf} title={clip.name}
+                onContextMenu={(e) => openCloneMenu(e, clip)}
+                onDrop={(e) => { if (e.dataTransfer.types.includes('application/wannacut-effect')) { e.preventDefault(); e.stopPropagation(); } }}
+                className="absolute inset-y-1.5 flex items-center gap-1.5 overflow-hidden rounded-md border-2 border-dashed border-zinc-500/50 bg-zinc-700/60 px-2 text-zinc-400"
+                style={{ left: clip.start * pixelsPerSecond, width: clip.duration * pixelsPerSecond }}
+              >
+                <Repeat size={11} className="shrink-0" />
+                <span className="truncate text-[9px] font-black uppercase italic">{clip.name}</span>
+              </div>
+            );
 
             const cacheKey = `${clip.id}-${clip.beginmoment}-${clip.duration}`;
             const thumbs = timelineThumbs[cacheKey];
@@ -8435,6 +8694,31 @@ return (
                           </div>
                         )}
 
+                        <button
+                          onClick={() => {
+                            const { clip, x, y } = contextMenu;
+                            setContextMenu(null);
+                            openLoopPopup(clip, x, y);
+                          }}
+                          className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-violet-600 hover:text-white transition-colors flex items-center gap-3"
+                        >
+                          <Repeat size={14} className="opacity-70" />
+                          <span>Loop</span>
+                        </button>
+
+                        {clips.some(c => c.loopOf === contextMenu.clip.id) && (
+                          <button
+                            onClick={() => {
+                              setLoop(contextMenu.clip.id, null);
+                              setContextMenu(null);
+                            }}
+                            className="w-full text-left px-3 py-2 text-sm text-zinc-200 hover:bg-violet-600 hover:text-white transition-colors flex items-center gap-3"
+                          >
+                            <BrushCleaning size={14} className="opacity-70" />
+                            <span>{t('timeline.loop.clear')}</span>
+                          </button>
+                        )}
+
                         {/* Abre o trecho do clip no monitor de subclips */}
                         {assets.some(a => a.name === contextMenu.clip.name) && (
                           <button
@@ -8670,7 +8954,7 @@ return (
                   }`}
                   style={{ marginLeft: assetTarget?.type !== 'video' ? '0' : '64px' }} // Ajusta se houver thumbnail
                 >
-                  {clip.name}
+                  {clip.loop && <Repeat size={10} className="mr-1 inline-block" />}{clip.name}
                 </p>
               </div>
 

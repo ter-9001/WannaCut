@@ -51,6 +51,24 @@
     "outPoint": "SALIDA: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Eliminar clon",
+      "clear": "Limpiar clones",
+      "project": "Hasta el final del proyecto",
+      "projectHint": "Sigue al proyecto: las repeticiones se añaden y se quitan cuando cambia",
+      "exact": "Elegir el tiempo exacto",
+      "remove": "Quitar bucle",
+      "tooMany": "Este clip es demasiado corto: el límite es {{max}} repeticiones",
+      "created": "Repeticiones: {{n}}",
+      "break": "Romper parentesco",
+      "pickHint": "Haz clic en la regla o usa < > para marcar dónde termina el bucle",
+      "confirm": "Confirmar"
+    },
+    "addImported": {
+      "title": "¿Añadir a la línea de tiempo en el cabezal?",
+      "yes": "Añadir a la línea de tiempo",
+      "no": "Dejar solo en la biblioteca"
+    },
     "snap": "Ajustar",
     "split": "Dividir (Alt + S)",
     "snapOn": "Ajuste: ACTIVADO",
@@ -229,6 +247,16 @@
     "shadowColor": "Color de Sombra",
     "volume": "Volumen",
     "equalizer": "Ecualizador",
+    "color": {
+      "title": "Color",
+      "hue": "Tono",
+      "saturation": "Saturación",
+      "value": "Brillo",
+      "wheels": "Ruedas de color",
+      "shadows": "Sombras",
+      "midtones": "Medios tonos",
+      "highlights": "Luces"
+    },
     "opacity": "Opacidad",
     "speed": "Velocidad",
     "reverse": "Invertir",
@@ -449,6 +477,9 @@
     "access": "Acceso"
   },
   "effects": {
+    "downloading": "Descargando efecto",
+    "preparing": "Preparando efecto",
+    "downloadFailed": "No se pudo descargar el efecto",
     "video": {
       "camera_shake": "Sacudida de Cámara",
       "chromatic_aberration": "Aberración Cromática",

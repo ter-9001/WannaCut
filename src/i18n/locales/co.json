@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Sguassà u clone",
+      "clear": "Caccià i cloni",
+      "project": "Sin'à a fine di u prugettu",
+      "projectHint": "Seguita u prugettu: e ripetizione si aghjunghjenu è si caccianu quandu cambia",
+      "exact": "Sceglie u tempu esattu",
+      "remove": "Caccià u loop",
+      "tooMany": "Sta clip hè troppu corta: u limitu hè {{max}} ripetizione",
+      "created": "Ripetizione: {{n}}",
+      "break": "Rompe a parentela",
+      "pickHint": "Cliccate nant'à a regula o aduprate < > per marcà induve finisce u loop",
+      "confirm": "Cunfirmà"
+    },
+    "addImported": {
+      "title": "Aghjunghje à a timeline, à a testa di lettura?",
+      "yes": "Aghjunghje à a timeline",
+      "no": "Lascià solu in a libreria"
+    },
     "snap": "Calamita",
     "split": "Taglià (Alt + S)",
     "snapOn": "Calamita: SÌ",
@@ -229,6 +247,16 @@
     "shadowColor": "Culore di l'ombra",
     "volume": "Vulume",
     "equalizer": "Equalizatore",
+    "color": {
+      "title": "Culore",
+      "hue": "Tinta",
+      "saturation": "Saturazione",
+      "value": "Luminosità",
+      "wheels": "Rote di culore",
+      "shadows": "Ombre",
+      "midtones": "Mezitoni",
+      "highlights": "Lumi"
+    },
     "opacity": "Opacità",
     "speed": "Velocità",
     "reverse": "Invertisce",
@@ -449,6 +477,9 @@
     "access": "Accede"
   },
   "effects": {
+    "downloading": "Scaricamentu di l'effettu",
+    "preparing": "Preparazione di l'effettu",
+    "downloadFailed": "Impussibule di scaricà l'effettu",
     "video": {
       "camera_shake": "Tremulime di camera",
       "chromatic_aberration": "Aberrazione crumatica",

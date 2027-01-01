@@ -8,6 +8,7 @@ import {
 import { motion, AnimatePresence, number } from 'framer-motion';
 import { Equalizer, EqualizerReset, IfClipHasSound } from './Equalizer';
 import { TRANSITIONS_LIST } from './ItensAside';
+import { EFFECT_VIDEO_INTENSITY } from '@/effectVideos';
 import { QuickMenuTip, useQuickMenuTip } from './QuickMenuTip';
 import {converterSpeed, reverterSpeed, convertDB, convertZoom} from '@/App'
 
@@ -1237,15 +1238,16 @@ export const EffectControl = ({ effect, onUpdate }) => {
     case 'glitch_rgb':
     case 'glitch_flash':
     case 'film_grain':
+    case 'rain':
+    case 'smoke_fog':
+      return renderSlider(t('properties.effects_.intensity'), 'intensity', 0, 100, 1);
     case 'film_grain_dust':
     case 'vhs_1':
     case 'vhs_2':
     case 'vhs_3':
-    case 'vhs_4':  
+    case 'vhs_4':
     case 'vhs_all':
-    case 'rain':
-    case 'smoke_fog':
-      return renderSlider(t('properties.effects_.intensity'), 'intensity', 0, 100, 1);
+      return renderSlider(t('properties.effects_.intensity'), 'intensity', 0, 100, 1, EFFECT_VIDEO_INTENSITY);
     case 'microphone':
     case 'alien':
       return renderToggle(t('properties.effects_.effectActive'), 'active');

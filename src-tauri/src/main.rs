@@ -85,6 +85,7 @@ fn follow_system_buttons(app: &AppHandle) {
 
 mod audio_mix;
 mod browser;
+mod effects;
 mod export_files;
 mod frame_stream;
 mod gpu;
@@ -2173,35 +2174,6 @@ fn open_font_folder(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn sync_video_effect(settings_folder: String, video_name: String) -> Result<String, String> {
-    let effects_path = std::path::Path::new(&settings_folder).join("effects");
-    let file_path = effects_path.join(&video_name);
-
-    println!("set folder: {}", settings_folder);
-
-    // Cria a pasta se não existir
-    if !effects_path.exists() {
-        std::fs::create_dir_all(&effects_path).map_err(|e| e.to_string())?;
-    }
-
-    // Se já existe, retorna o caminho
-    if file_path.exists() {
-        return Ok(file_path.to_string_lossy().into_owned());
-    }
-
-    // Download do servidor (pasta remota espelha a pasta local)
-    let url = format!("https://wannacut.app/assets/effects/{}", video_name);
-    let client = reqwest::Client::new();
-    let response = client.get(url).send().await.map_err(|e| e.to_string())?;
-
-    let content = response.bytes().await.map_err(|e| e.to_string())?;
-    std::fs::write(&file_path, content).map_err(|e| e.to_string())?;
-
-    Ok(file_path.to_string_lossy().into_owned())
-}
-
-
-#[tauri::command]
 fn send_notification_system(app: AppHandle, title: String, body: String) {
     #[cfg(target_os = "linux")]
     {
@@ -2851,13 +2823,17 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            #[cfg(target_os = "linux")]
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                browser::end();
-                gpu::end_web_process(tauri::Manager::app_handle(window));
+            match event {
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    browser::end();
+                    #[cfg(target_os = "linux")]
+                    gpu::end_web_process(tauri::Manager::app_handle(window));
+                }
+                tauri::WindowEvent::Moved(_) => browser::moved(),
+                _ => {}
             }
             #[cfg(not(target_os = "linux"))]
-            let _ = (window, event);
+            let _ = window;
         })
         .invoke_handler(tauri::generate_handler![
             proxy::prepare_preview_proxies,
@@ -2921,7 +2897,7 @@ fn main() {
             download_font_file,
             fetch_cloud_fonts,
             open_font_folder,
-            sync_video_effect,
+            effects::sync_video_effect,
             get_preview_frame,
             send_notification_system,
             assemble_exported_audio,

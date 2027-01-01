@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Kloon verwijderen",
+      "clear": "Klonen wissen",
+      "project": "Tot het einde van het project",
+      "projectHint": "Volgt het project: herhalingen komen en gaan als het verandert",
+      "exact": "Exacte tijd kiezen",
+      "remove": "Loop verwijderen",
+      "tooMany": "Deze clip is te kort: maximaal {{max}} herhalingen",
+      "created": "Herhalingen: {{n}}",
+      "break": "Verwantschap verbreken",
+      "pickHint": "Klik op de liniaal of gebruik < > om het einde van de loop te markeren",
+      "confirm": "Bevestigen"
+    },
+    "addImported": {
+      "title": "Toevoegen aan de tijdlijn, bij de afspeelkop?",
+      "yes": "Toevoegen aan tijdlijn",
+      "no": "Alleen in de bibliotheek houden"
+    },
     "snap": "Magneet",
     "split": "Knippen (Alt + S)",
     "snapOn": "Magneet: AAN",
@@ -229,6 +247,16 @@
     "shadowColor": "Kleur schaduw",
     "volume": "Volume",
     "equalizer": "Equalizer",
+    "color": {
+      "title": "Kleur",
+      "hue": "Tint",
+      "saturation": "Verzadiging",
+      "value": "Helderheid",
+      "wheels": "Kleurenwielen",
+      "shadows": "Schaduwen",
+      "midtones": "Middentonen",
+      "highlights": "Hooglichten"
+    },
     "opacity": "Dekking",
     "speed": "Snelheid",
     "reverse": "Omkeren",
@@ -449,6 +477,9 @@
     "access": "Openen"
   },
   "effects": {
+    "downloading": "Effect downloaden",
+    "preparing": "Effect voorbereiden",
+    "downloadFailed": "Effect kon niet worden gedownload",
     "video": {
       "camera_shake": "Cameratrilling",
       "chromatic_aberration": "Chromatische aberratie",

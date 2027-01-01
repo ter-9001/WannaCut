@@ -53,6 +53,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Delete clone",
+      "clear": "Clear clones",
+      "project": "Until the end of the project",
+      "projectHint": "Follows the project: repeats are added and removed as it changes",
+      "exact": "Choose the exact time",
+      "remove": "Remove loop",
+      "tooMany": "This clip is too short: the limit is {{max}} repeats",
+      "created": "Repeats: {{n}}",
+      "break": "Break kinship",
+      "pickHint": "Click the ruler or use < > to mark where the loop ends",
+      "confirm": "Confirm"
+    },
+    "addImported": {
+      "title": "Add to the timeline at the playhead?",
+      "yes": "Add to timeline",
+      "no": "Keep only in the library"
+    },
     "snap": "Snap",
     "split": "Split (Alt + S)",
     "snapOn": "Snap: ON",
@@ -232,6 +250,16 @@
     "shadowColor": "Shadow Color",
     "volume": "Volume",
     "equalizer": "Equalizer",
+    "color": {
+      "title": "Color",
+      "hue": "Hue",
+      "saturation": "Saturation",
+      "value": "Brightness",
+      "wheels": "Color wheels",
+      "shadows": "Shadows",
+      "midtones": "Midtones",
+      "highlights": "Highlights"
+    },
     "opacity": "Opacity",
     "speed": "Speed",
     "reverse": "Reverse",
@@ -454,6 +482,9 @@
   },
  
   "effects": {
+    "downloading": "Downloading effect",
+    "preparing": "Preparing effect",
+    "downloadFailed": "Couldn't download the effect",
     "video": {
       "camera_shake": "Camera Shake",
       "chromatic_aberration": "Chromatic Aberration",

@@ -133,7 +133,7 @@ Just go to the [WannaCut Website](https://wannacut.app) and follow the instructi
 
 -   [ ] **24 New Languages:** Japanese, Arabic, Persian, Turkish, Thai, Malay, Polish, Bengali, Telugu, Marathi, Tamil, Gujarati, Urdu, French, German, Italian, Dutch, Romanian, Hungarian, Ukrainian, Breton, Occitan, Alsatian and Corsican, for a total of 36.
 
--   [ ] **Integrated Browser:** Search the web side by side with the preview and add images and YouTube videos to your project, or straight to the timeline at the current time. Available first on Linux.
+-   [ ] **Integrated Browser:** Search the web side by side with the preview and add images and YouTube videos to your project, or straight to the timeline at the current time. Linux and Windows.
 
 -   [ ] **5 Clip Transitions:** Dissolve, Smooth Push, Cube Flip and more, with adjustable duration on each side and the same result in the preview and in the exported video.
 

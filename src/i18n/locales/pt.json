@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Deletar clone",
+      "clear": "Limpar clones",
+      "project": "Até o fim do projeto",
+      "projectHint": "Acompanha o projeto: as repetições entram e saem conforme ele muda",
+      "exact": "Escolher o tempo exato",
+      "remove": "Remover loop",
+      "tooMany": "Este clipe é curto demais: o limite é {{max}} repetições",
+      "created": "Repetições: {{n}}",
+      "break": "Romper Parentesco",
+      "pickHint": "Clique na régua ou use < > para marcar onde o loop termina",
+      "confirm": "Confirmar"
+    },
+    "addImported": {
+      "title": "Adicionar na timeline, no tempo da agulha?",
+      "yes": "Adicionar na timeline",
+      "no": "Deixar só na biblioteca"
+    },
     "snap": "Encaixe",
     "split": "Dividir (Alt + S)",
     "snapOn": "Encaixe: LIGADO",
@@ -229,6 +247,16 @@
     "shadowColor": "Cor da Sombra",
     "volume": "Volume",
     "equalizer": "Equalizador",
+    "color": {
+      "title": "Cor",
+      "hue": "Matiz",
+      "saturation": "Saturação",
+      "value": "Brilho",
+      "wheels": "Rodas de cor",
+      "shadows": "Sombras",
+      "midtones": "Tons médios",
+      "highlights": "Realces"
+    },
     "opacity": "Opacidade",
     "speed": "Velocidade",
     "reverse": "Inverter",
@@ -449,6 +477,9 @@
     "access": "Acesso"
   },
   "effects": {
+    "downloading": "Baixando efeito",
+    "preparing": "Preparando efeito",
+    "downloadFailed": "Não foi possível baixar o efeito",
     "video": {
       "camera_shake": "Tremor de Câmera",
       "chromatic_aberration": "Aberração Cromática",

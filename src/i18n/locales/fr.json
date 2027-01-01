@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Supprimer le clone",
+      "clear": "Effacer les clones",
+      "project": "Jusqu'à la fin du projet",
+      "projectHint": "Suit le projet : les répétitions s'ajoutent et disparaissent selon ses changements",
+      "exact": "Choisir le temps exact",
+      "remove": "Supprimer la boucle",
+      "tooMany": "Ce clip est trop court : la limite est de {{max}} répétitions",
+      "created": "Répétitions : {{n}}",
+      "break": "Rompre la parenté",
+      "pickHint": "Cliquez sur la règle ou utilisez < > pour marquer la fin de la boucle",
+      "confirm": "Confirmer"
+    },
+    "addImported": {
+      "title": "Ajouter à la timeline, à la tête de lecture ?",
+      "yes": "Ajouter à la timeline",
+      "no": "Garder seulement dans la bibliothèque"
+    },
     "snap": "Aimant",
     "split": "Couper (Alt + S)",
     "snapOn": "Aimant: OUI",
@@ -229,6 +247,16 @@
     "shadowColor": "Couleur de l'ombre",
     "volume": "Volume",
     "equalizer": "Égaliseur",
+    "color": {
+      "title": "Couleur",
+      "hue": "Teinte",
+      "saturation": "Saturation",
+      "value": "Luminosité",
+      "wheels": "Roues chromatiques",
+      "shadows": "Ombres",
+      "midtones": "Tons moyens",
+      "highlights": "Hautes lumières"
+    },
     "opacity": "Opacité",
     "speed": "Vitesse",
     "reverse": "Inverser",
@@ -449,6 +477,9 @@
     "access": "Accéder"
   },
   "effects": {
+    "downloading": "Téléchargement de l'effet",
+    "preparing": "Préparation de l'effet",
+    "downloadFailed": "Impossible de télécharger l'effet",
     "video": {
       "camera_shake": "Tremblement de caméra",
       "chromatic_aberration": "Aberration chromatique",

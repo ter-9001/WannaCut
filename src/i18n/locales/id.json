@@ -51,6 +51,24 @@
     "outPoint": "KELUAR: {{time}}d"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Hapus klon",
+      "clear": "Bersihkan klon",
+      "project": "Sampai akhir proyek",
+      "projectHint": "Mengikuti proyek: pengulangan bertambah dan berkurang saat proyek berubah",
+      "exact": "Pilih waktu yang tepat",
+      "remove": "Hapus loop",
+      "tooMany": "Klip ini terlalu pendek: batasnya {{max}} pengulangan",
+      "created": "Pengulangan: {{n}}",
+      "break": "Putuskan kekerabatan",
+      "pickHint": "Klik penggaris atau gunakan < > untuk menandai akhir loop",
+      "confirm": "Konfirmasi"
+    },
+    "addImported": {
+      "title": "Tambahkan ke timeline di posisi playhead?",
+      "yes": "Tambahkan ke timeline",
+      "no": "Simpan di pustaka saja"
+    },
     "snap": "Snap",
     "split": "Pisah (Alt + S)",
     "snapOn": "Snap: HIDUP",
@@ -229,6 +247,16 @@
     "shadowColor": "Warna Bayangan",
     "volume": "Volume",
     "equalizer": "Ekualiser",
+    "color": {
+      "title": "Warna",
+      "hue": "Rona",
+      "saturation": "Saturasi",
+      "value": "Kecerahan",
+      "wheels": "Roda warna",
+      "shadows": "Bayangan",
+      "midtones": "Nada tengah",
+      "highlights": "Sorotan"
+    },
     "opacity": "Opasitas",
     "speed": "Kecepatan",
     "reverse": "Balikkan",
@@ -449,6 +477,9 @@
     "access": "Akses"
   },
   "effects": {
+    "downloading": "Mengunduh efek",
+    "preparing": "Menyiapkan efek",
+    "downloadFailed": "Efek gagal diunduh",
     "video": {
       "camera_shake": "Guncangan Kamera",
       "chromatic_aberration": "Aberasi Kromatik",

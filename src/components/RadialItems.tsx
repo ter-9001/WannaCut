@@ -38,7 +38,10 @@ interface Props {
   currentProjectPath: string | null;
   settingsFolder: string | null;
   formatTime: (seconds: number) => string;
-  handleImportFile: () => void;
+  /** Abre a janela de arquivos; devolve os nomes do que entrou no projeto. */
+  handleImportFile: () => Promise<string[]>;
+  /** Pergunta se o que acabou de entrar vai para a timeline; true = foi. */
+  offerToPlace: (names: string[], target: ItemsTarget) => Promise<boolean>;
   loadAssets: () => Promise<void>;
   loadSystemFonts: () => Promise<void>;
   showNotify: (message: string, type: any) => void;
@@ -208,6 +211,10 @@ const MediaSection = ({ props, target, busy, place, close }: SectionProps) => {
     return () => window.removeEventListener('pointerdown', dismiss, true);
   }, [menu]);
   const known = useRef(new Set(assets.map((a) => a.name)));
+  const importFiles = async () => {
+    const names = await props.handleImportFile();
+    if (names.length && await props.offerToPlace(names, target)) close();
+  };
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -224,7 +231,7 @@ const MediaSection = ({ props, target, busy, place, close }: SectionProps) => {
           options={[{ id: 'image', label: t('sidebar.images') }, { id: 'video', label: t('sidebar.video') }, { id: 'audio', label: t('sidebar.audio') }]}
           isOn={(id) => types.includes(id)} onPick={(id) => setTypes((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))}
         />
-        <div className="flex min-h-0 flex-1"><AddCard wide label={t('sidebar.importMedia')} color={COLORS.media} onClick={props.handleImportFile} /></div>
+        <div className="flex min-h-0 flex-1"><AddCard wide label={t('sidebar.importMedia')} color={COLORS.media} onClick={importFiles} /></div>
       </Filters>
       {shown.length === 0 ? <Empty icon={<Film size={26} />}>{t('sidebar.noResultsFound')}</Empty> : (
         <Grid rows={2} width={136}>

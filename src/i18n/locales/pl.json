@@ -51,6 +51,24 @@
     "outPoint": "KONIEC: {{time}} s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Usuń klon",
+      "clear": "Wyczyść klony",
+      "project": "Do końca projektu",
+      "projectHint": "Podąża za projektem: powtórzenia pojawiają się i znikają wraz ze zmianami",
+      "exact": "Wybierz dokładny czas",
+      "remove": "Usuń pętlę",
+      "tooMany": "Ten klip jest za krótki: limit to {{max}} powtórzeń",
+      "created": "Powtórzenia: {{n}}",
+      "break": "Zerwij pokrewieństwo",
+      "pickHint": "Kliknij linijkę lub użyj < >, aby zaznaczyć koniec pętli",
+      "confirm": "Potwierdź"
+    },
+    "addImported": {
+      "title": "Dodać do osi czasu w miejscu głowicy?",
+      "yes": "Dodaj do osi czasu",
+      "no": "Zostaw tylko w bibliotece"
+    },
     "snap": "Przyciąganie",
     "split": "Podziel (Alt + S)",
     "snapOn": "Przyciąganie: WŁ.",
@@ -229,6 +247,16 @@
     "shadowColor": "Kolor cienia",
     "volume": "Głośność",
     "equalizer": "Korektor graficzny",
+    "color": {
+      "title": "Kolor",
+      "hue": "Odcień",
+      "saturation": "Nasycenie",
+      "value": "Jasność",
+      "wheels": "Koła kolorów",
+      "shadows": "Cienie",
+      "midtones": "Półcienie",
+      "highlights": "Światła"
+    },
     "opacity": "Krycie",
     "speed": "Prędkość",
     "reverse": "Odtwarzanie wstecz",
@@ -449,6 +477,9 @@
     "access": "Otwórz"
   },
   "effects": {
+    "downloading": "Pobieranie efektu",
+    "preparing": "Przygotowywanie efektu",
+    "downloadFailed": "Nie udało się pobrać efektu",
     "video": {
       "camera_shake": "Drżenie kamery",
       "chromatic_aberration": "Aberracja chromatyczna",

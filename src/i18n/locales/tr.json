@@ -51,6 +51,24 @@
     "outPoint": "ÇIKIŞ: {{time}} sn"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Klonu sil",
+      "clear": "Klonları temizle",
+      "project": "Projenin sonuna kadar",
+      "projectHint": "Projeyi izler: proje değiştikçe tekrarlar eklenir ve silinir",
+      "exact": "Kesin zamanı seç",
+      "remove": "Döngüyü kaldır",
+      "tooMany": "Bu klip çok kısa: sınır {{max}} tekrar",
+      "created": "Tekrarlar: {{n}}",
+      "break": "Akrabalığı kopar",
+      "pickHint": "Döngünün biteceği yeri işaretlemek için cetvele tıkla veya < > kullan",
+      "confirm": "Onayla"
+    },
+    "addImported": {
+      "title": "Oynatma imlecinde zaman çizelgesine eklensin mi?",
+      "yes": "Zaman çizelgesine ekle",
+      "no": "Yalnızca kitaplıkta tut"
+    },
     "snap": "Yapışma",
     "split": "Böl (Alt + S)",
     "snapOn": "Yapışma: AÇIK",
@@ -229,6 +247,16 @@
     "shadowColor": "Gölge Rengi",
     "volume": "Ses Düzeyi",
     "equalizer": "Ekolayzer",
+    "color": {
+      "title": "Renk",
+      "hue": "Ton",
+      "saturation": "Doygunluk",
+      "value": "Parlaklık",
+      "wheels": "Renk çarkları",
+      "shadows": "Gölgeler",
+      "midtones": "Orta tonlar",
+      "highlights": "Parlak alanlar"
+    },
     "opacity": "Opaklık",
     "speed": "Hız",
     "reverse": "Ters Oynat",
@@ -449,6 +477,9 @@
     "access": "Aç"
   },
   "effects": {
+    "downloading": "Efekt indiriliyor",
+    "preparing": "Efekt hazırlanıyor",
+    "downloadFailed": "Efekt indirilemedi",
     "video": {
       "camera_shake": "Kamera Sarsıntısı",
       "chromatic_aberration": "Renk Sapması",

@@ -51,6 +51,24 @@
     "outPoint": "アウト: {{time}}秒"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "クローンを削除",
+      "clear": "クローンをすべて消去",
+      "project": "プロジェクトの終わりまで",
+      "projectHint": "プロジェクトに合わせて繰り返しが増減します",
+      "exact": "正確な時間を選ぶ",
+      "remove": "ループを解除",
+      "tooMany": "このクリップは短すぎます。繰り返しは最大{{max}}回です",
+      "created": "繰り返し: {{n}}",
+      "break": "親子関係を解除",
+      "pickHint": "ルーラーをクリックするか < > でループの終わりを指定",
+      "confirm": "確定"
+    },
+    "addImported": {
+      "title": "再生ヘッドの位置でタイムラインに追加しますか？",
+      "yes": "タイムラインに追加",
+      "no": "ライブラリにだけ残す"
+    },
     "snap": "スナップ",
     "split": "分割 (Alt + S)",
     "snapOn": "スナップ: オン",
@@ -229,6 +247,16 @@
     "shadowColor": "影の色",
     "volume": "音量",
     "equalizer": "イコライザー",
+    "color": {
+      "title": "カラー",
+      "hue": "色相",
+      "saturation": "彩度",
+      "value": "明るさ",
+      "wheels": "カラーホイール",
+      "shadows": "シャドウ",
+      "midtones": "中間調",
+      "highlights": "ハイライト"
+    },
     "opacity": "不透明度",
     "speed": "速度",
     "reverse": "逆再生",
@@ -449,6 +477,9 @@
     "access": "開く"
   },
   "effects": {
+    "downloading": "エフェクトをダウンロード中",
+    "preparing": "エフェクトを準備中",
+    "downloadFailed": "エフェクトをダウンロードできませんでした",
     "video": {
       "camera_shake": "カメラシェイク",
       "chromatic_aberration": "色収差",

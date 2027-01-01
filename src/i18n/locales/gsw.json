@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Klon lösche",
+      "clear": "Klön entferne",
+      "project": "Bis zum Projektändi",
+      "projectHint": "Folgt em Projekt: Widerholige chömed und gönd mit de Änderige",
+      "exact": "Gnaui Ziit wähle",
+      "remove": "Schleife entferne",
+      "tooMany": "De Clip isch z churz: höchschtens {{max}} Widerholige",
+      "created": "Widerholige: {{n}}",
+      "break": "Verwandtschaft löse",
+      "pickHint": "Klick uf s Lineal oder nimm < >, zum s Ändi vo de Schleife markiere",
+      "confirm": "Bestätige"
+    },
+    "addImported": {
+      "title": "Bi de Abspielposition i d Timeline iifüege?",
+      "yes": "I d Timeline iifüege",
+      "no": "Nur i de Bibliothek bhalte"
+    },
     "snap": "Màgnet",
     "split": "Schniide (Alt + S)",
     "snapOn": "Màgnet: ÀN",
@@ -229,6 +247,16 @@
     "shadowColor": "Schàttefàrb",
     "volume": "Lütstärik",
     "equalizer": "Equalizer",
+    "color": {
+      "title": "Farb",
+      "hue": "Farbton",
+      "saturation": "Sättigung",
+      "value": "Helligkeit",
+      "wheels": "Farbräder",
+      "shadows": "Schatte",
+      "midtones": "Mitteltön",
+      "highlights": "Liechter"
+    },
     "opacity": "Deckkràft",
     "speed": "G'schwindigkeit",
     "reverse": "Rückwärts",
@@ -449,6 +477,9 @@
     "access": "Ufmàche"
   },
   "effects": {
+    "downloading": "Effekt wird abeglade",
+    "preparing": "Effekt wird vorbereitet",
+    "downloadFailed": "Effekt het nöd chöne abeglade werde",
     "video": {
       "camera_shake": "Kàmerawàckle",
       "chromatic_aberration": "Chromàtischi Àberràtion",

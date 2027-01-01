@@ -14,8 +14,8 @@ export const BROWSER_BLUE = '#3b82f6';
 /** Só a aba atual (e, com RAM sobrando, a anterior) fica carregada; as outras dormem. */
 const MAX_TABS = 5;
 
-/** Por enquanto o navegador embutido só existe no Linux (ver browser.rs). */
-export const browserAvailable = navigator.userAgent.includes('Linux');
+/** O navegador embutido existe no Linux e no Windows (ver browser.rs). */
+export const browserAvailable = /Linux|Windows/.test(navigator.userAgent);
 
 /** Escolha feita no menu que abre ao clicar em uma imagem da página. */
 export interface BrowserItem {
@@ -249,7 +249,8 @@ export const BrowserPanel = ({ width, onResizeStart, onClose, onAdd, pending, pr
     const follow = () => {
       if (!alive) return;
       const bounds = opened.current ? read() : null;
-      const key = JSON.stringify(bounds);
+      // A escala entra porque muda o tamanho real da área (ex.: outro monitor)
+      const key = JSON.stringify(bounds) + devicePixelRatio;
       if (bounds && key !== last) {
         last = key;
         invoke('browser_bounds', { bounds }).catch(() => {});
@@ -263,6 +264,7 @@ export const BrowserPanel = ({ width, onResizeStart, onClose, onAdd, pending, pr
     const stops = [
       listen<Omit<Tab, 'id' | 'icon'> & { tab: number }>('browser-state', ({ payload: { tab: id, ...state } }) => {
         if (!state.url || state.url === 'about:blank') return;
+        setFailed(null);
         setTabs((s) => ({ ...s, tabs: s.tabs.map((tab) => (tab.id !== id ? tab : {
           ...tab, ...state,
           title: state.title || (samePage(tab.url, state.url) ? tab.title : host(state.url)),
@@ -276,6 +278,8 @@ export const BrowserPanel = ({ width, onResizeStart, onClose, onAdd, pending, pr
       }),
       listen<BrowserItem>('browser-add', ({ payload }) => now.current.onAdd(payload)),
       listen<{ url: string; background: boolean }>('browser-tab', ({ payload }) => now.current.openTab(payload.url, payload.background)),
+      // No Windows o motor começa depois que o browser_show já respondeu
+      listen<string>('browser-failed', ({ payload }) => setFailed(payload)),
       listen<string>('browser-key', ({ payload }) => now.current.onKey(payload)),
     ];
 

@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "I-delete ang clone",
+      "clear": "I-clear ang mga clone",
+      "project": "Hanggang dulo ng proyekto",
+      "projectHint": "Sumusunod sa proyekto: nadaragdag at nababawas ang mga ulit kapag nagbago ito",
+      "exact": "Piliin ang eksaktong oras",
+      "remove": "Alisin ang loop",
+      "tooMany": "Masyadong maikli ang clip: hanggang {{max}} ulit lang",
+      "created": "Mga ulit: {{n}}",
+      "break": "Putulin ang ugnayan",
+      "pickHint": "I-click ang ruler o gamitin ang < > para markahan ang dulo ng loop",
+      "confirm": "Kumpirmahin"
+    },
+    "addImported": {
+      "title": "Idagdag sa timeline sa playhead?",
+      "yes": "Idagdag sa timeline",
+      "no": "Sa library lang"
+    },
     "snap": "Snap",
     "split": "Split (Alt + S)",
     "snapOn": "Snap: ON",
@@ -229,6 +247,16 @@
     "shadowColor": "Kulay ng Shadow",
     "volume": "Volume",
     "equalizer": "Equalizer",
+    "color": {
+      "title": "Kulay",
+      "hue": "Hue",
+      "saturation": "Saturation",
+      "value": "Liwanag",
+      "wheels": "Mga color wheel",
+      "shadows": "Mga anino",
+      "midtones": "Mga midtone",
+      "highlights": "Mga highlight"
+    },
     "opacity": "Opacity",
     "speed": "Bilis",
     "reverse": "Baligtarin",
@@ -449,6 +477,9 @@
     "access": "Access"
   },
   "effects": {
+    "downloading": "Dina-download ang effect",
+    "preparing": "Inihahanda ang effect",
+    "downloadFailed": "Hindi ma-download ang effect",
     "video": {
       "camera_shake": "Pagyanig ng Camera",
       "chromatic_aberration": "Chromatic Aberration",

@@ -15,6 +15,7 @@ const RING = 240;            // diâmetro do menu
 const RING_SMALL = 0.6;      // escala dele ao lado da faixa
 const PANEL_W = 390;
 const PANEL_H = 262;
+const PANEL_TALL = 466;       // seção que cresce com o mouse dentro
 const GAP = 14;
 const EDGE = 48;             // largura da borda que faz a faixa andar
 const SPRING = { type: 'spring', stiffness: 170, damping: 20 } as const;
@@ -230,7 +231,7 @@ const Ring = ({ options, active, color, onPick, onClose, small }: {
 // ── Tela ───────────────────────────────────────────────────────────────────
 
 /** Fundo desfocado, menu circular e a faixa da seção aberta. */
-export const RadialShell = ({ title, color, x, anchor, sharp, size, options, section, onSection, onClose, onBack, panelKey, startAtEnd, marker, children }: {
+export const RadialShell = ({ title, color, x, anchor, sharp, size, options, section, onSection, onClose, onBack, panelKey, startAtEnd, tall, marker, children }: {
   title: string; color: string;
   /** Ponto clicado na tela: o menu abre centrado nele. */
   x: number;
@@ -244,6 +245,8 @@ export const RadialShell = ({ title, color, x, anchor, sharp, size, options, sec
   onClose: () => void;
   /** Esc volta um passo em vez de fechar, quando existe. */
   onBack?: () => void;
+  /** A faixa cresce enquanto o mouse está nela. */
+  tall?: boolean;
   panelKey: string; startAtEnd?: boolean; marker?: React.ReactNode; children: React.ReactNode;
 }) => {
   const root = useRef<HTMLDivElement>(null);
@@ -257,10 +260,20 @@ export const RadialShell = ({ title, color, x, anchor, sharp, size, options, sec
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); (onBack ?? onClose)(); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[data-point-popup]')) { e.stopPropagation(); (onBack ?? onClose)(); } };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose, onBack]);
+
+  const panel = useRef<HTMLDivElement>(null);
+  const [inside, setInside] = useState(false);
+  useEffect(() => {
+    if (!tall) { setInside(false); return; }
+    // Com o botão apertado a pessoa está arrastando um controle: sair da faixa não a encolhe.
+    const onMove = (e: PointerEvent) => { if (!e.buttons) setInside(!!panel.current?.contains(e.target as Node)); };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [tall]);
 
   const below = H - anchor.bottom >= RING + GAP * 2;
   const placeY = (height: number) => clamp(below ? anchor.bottom + GAP : anchor.top - GAP - height, GAP, H - height - GAP);
@@ -269,6 +282,9 @@ export const RadialShell = ({ title, color, x, anchor, sharp, size, options, sec
   const groupW = smallRing + GAP + PANEL_W;
   const groupX = clamp(x - groupW / 2, GAP, W - groupW - GAP);
   const panelY = placeY(PANEL_H);
+  // Cresce para longe do clip, sem sair de debaixo do mouse.
+  const panelH = tall && inside ? Math.min(PANEL_TALL, H - GAP * 2) : PANEL_H;
+  const panelTop = clamp(below ? panelY : panelY + PANEL_H - panelH, GAP, H - panelH - GAP);
   const ring = section
     ? { x: groupX + smallRing / 2 - RING / 2, y: panelY + PANEL_H / 2 - RING / 2, scale: RING_SMALL }
     : { x: clamp(x - RING / 2, GAP, W - RING - GAP), y: placeY(RING), scale: 1 };
@@ -295,10 +311,10 @@ export const RadialShell = ({ title, color, x, anchor, sharp, size, options, sec
       <AnimatePresence>
         {section && (
           <motion.div
-            key="panel" onClick={(e) => e.stopPropagation()}
+            key="panel" ref={panel} data-radial-panel onClick={(e) => e.stopPropagation()}
             className="absolute overflow-hidden rounded-2xl border bg-(--panel) shadow-2xl"
-            style={{ ...theme, borderColor: `${color}99`, left: groupX + smallRing + GAP, top: panelY, width: PANEL_W, height: PANEL_H }}
-            initial={{ opacity: 0, x: -40, scaleX: 0.7 }} animate={{ opacity: 1, x: 0, scaleX: 1 }} exit={{ opacity: 0, x: -40, scaleX: 0.7 }}
+            style={{ ...theme, borderColor: `${color}99`, left: groupX + smallRing + GAP, width: PANEL_W }}
+            initial={{ opacity: 0, x: -40, scaleX: 0.7, top: panelTop, height: panelH }} animate={{ opacity: 1, x: 0, scaleX: 1, top: panelTop, height: panelH }} exit={{ opacity: 0, x: -40, scaleX: 0.7 }}
             transition={{ type: 'spring', stiffness: 260, damping: 28 }}
           >
             {/* A chave recomeça a faixa do início ao trocar de seção */}

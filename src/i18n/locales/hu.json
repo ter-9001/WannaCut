@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Klón törlése",
+      "clear": "Klónok törlése",
+      "project": "A projekt végéig",
+      "projectHint": "Követi a projektet: az ismétlések a változásaival együtt jönnek-mennek",
+      "exact": "Pontos idő kiválasztása",
+      "remove": "Ismétlés eltávolítása",
+      "tooMany": "Ez a klip túl rövid: legfeljebb {{max}} ismétlés lehet",
+      "created": "Ismétlések: {{n}}",
+      "break": "Rokonság megszakítása",
+      "pickHint": "Kattints a vonalzóra, vagy használd a < > gombokat az ismétlés végének jelöléséhez",
+      "confirm": "Megerősítés"
+    },
+    "addImported": {
+      "title": "Hozzáadod az idővonalhoz a lejátszófejnél?",
+      "yes": "Hozzáadás az idővonalhoz",
+      "no": "Maradjon csak a könyvtárban"
+    },
     "snap": "Mágnes",
     "split": "Vágás (Alt + S)",
     "snapOn": "Mágnes: BE",
@@ -229,6 +247,16 @@
     "shadowColor": "Árnyék színe",
     "volume": "Hangerő",
     "equalizer": "Hangszínszabályzó",
+    "color": {
+      "title": "Szín",
+      "hue": "Árnyalat",
+      "saturation": "Telítettség",
+      "value": "Fényerő",
+      "wheels": "Színkerekek",
+      "shadows": "Árnyékok",
+      "midtones": "Középtónusok",
+      "highlights": "Csúcsfények"
+    },
     "opacity": "Átlátszatlanság",
     "speed": "Sebesség",
     "reverse": "Visszafelé",
@@ -449,6 +477,9 @@
     "access": "Megnyitás"
   },
   "effects": {
+    "downloading": "Effekt letöltése",
+    "preparing": "Effekt előkészítése",
+    "downloadFailed": "Az effektet nem sikerült letölteni",
     "video": {
       "camera_shake": "Kamerarázkódás",
       "chromatic_aberration": "Kromatikus aberráció",

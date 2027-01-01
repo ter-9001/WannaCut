@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowLeftRight, ChevronDown, ChevronLeft,
-  Diamond, Music, Settings2, Sparkles, Type, X,
+  Diamond, Lock, Music, Palette, RotateCcw, Settings2, Sparkles, Type, X,
 } from 'lucide-react';
 import { AUDIO_EFFECTS, TEXT_EFFECTS, TRANSITIONS_LIST, VIDEO_EFFECTS } from './ItensAside';
 import { AddCard, Empty, RadialShell, clamp, useHoles, type Rect } from './radial';
+import { ColorWheel } from './ColorWheel';
+import { CENTER, WHEELS, usesHsv, usesWheels, type ColorGrade } from '@/colorGrade';
 import { Equalizer, EqualizerReset, IfClipHasSound } from './Equalizer';
 import { DEFAULT_MASK, EffectControl, MASK_TYPES_VALUES, useEditableValue } from './PropertiesAside';
 
@@ -18,7 +20,7 @@ import { DEFAULT_MASK, EffectControl, MASK_TYPES_VALUES, useEditableValue } from
 // O PropertiesAside continua existindo; os dois editam os mesmos dados.
 // ---------------------------------------------------------------------------
 
-type SectionId = 'basic' | 'effects' | 'transitions';
+type SectionId = 'basic' | 'color' | 'effects' | 'transitions';
 
 interface Props {
   /** Clip aberto e ponto da tela onde foi clicado; null = fechado. */
@@ -38,6 +40,10 @@ interface Props {
   transitions: any[];
   setTransitions: React.Dispatch<React.SetStateAction<any[]>>;
   /** Aplica o efeito com as mesmas regras de arrastar (tipo de clip e plano PRO). */
+  /** Confere no Rust se o plano libera as rodas de cor. */
+  canUsePro: () => Promise<boolean>;
+  /** Abre a janela dos planos. */
+  askForPro: () => void;
   addEffect: (clipId: string, effectId: string, category: 'video' | 'audio' | 'text') => void;
   neighborsOf: (clip: any) => { left: any | null; right: any | null };
   addTransition: (name: string, left: any, right: any) => void;
@@ -395,6 +401,73 @@ const FadeCards = ({ clip, kind, color, patch }: { clip: any; kind: string; colo
   );
 };
 
+const HUES = 'linear-gradient(to right, #0ff, #00f, #f0f, #f00, #ff0, #0f0, #0ff)';
+
+const ResetButton = ({ onClick }: { onClick: () => void }) => {
+  const { t } = useTranslation();
+  const label = t('shortcuts.resetToDefaults');
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onClick}
+      className="shrink-0 rounded-full p-1 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white">
+      <RotateCcw size={11} />
+    </button>
+  );
+};
+
+/** HSV em todos os planos; as rodas de cor só no Pro (o desenho confere de novo, em Render.tsx). */
+const ColorSection = ({ clip, color, props }: { clip: any; color: string; props: Props }) => {
+  const { t } = useTranslation();
+  const { setClips, canUsePro, askForPro } = props;
+  const grade: ColorGrade = clip.colorGrade ?? {};
+  const [unlocked, setUnlocked] = useState<boolean | null>(null); // null = conferindo
+  useEffect(() => {
+    let open = true;
+    canUsePro().then((ok) => { if (open) setUnlocked(ok); });
+    return () => { open = false; };
+  }, []);
+  const patch = (change: (g: ColorGrade) => ColorGrade) =>
+    setClips((prev) => prev.map((c) => (c.id === clip.id ? { ...c, colorGrade: change(c.colorGrade ?? {}) } : c)));
+  const hsv = [
+    ['hue', 180, '°', HUES],
+    ['saturation', 100, '%', `linear-gradient(to right, #777, ${color})`],
+    ['value', 100, '%', 'linear-gradient(to right, #000, #888, #fff)'],
+  ] as const;
+
+  return (
+    <div className="flex h-full min-w-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>section]:h-auto! [&>section]:w-full!">
+      <Card title="HSV" color={color}
+        action={usesHsv(grade) && <ResetButton onClick={() => patch(({ wheels }) => ({ wheels }))} />}>
+        {hsv.map(([key, limit, unit, scale]) => (
+          <div key={key}>
+            <Slider label={t(`properties.color.${key}`)} value={grade[key] ?? 0} min={-limit} max={limit} step={1} unit={unit} color={color}
+              onChange={(v) => patch((g) => ({ ...g, [key]: Math.round(v) }))} />
+            <div aria-hidden className="mt-1 h-1 rounded-full" style={{ background: scale }} />
+          </div>
+        ))}
+      </Card>
+      <Card title={t('properties.color.wheels')} color={color} action={unlocked && usesWheels(grade)
+        ? <ResetButton onClick={() => patch(({ wheels, ...g }) => g)} />
+        : <span className="shrink-0 text-[8px] font-black text-amber-400">{t('sidebar.proBadge')}</span>}>
+        <div className="relative">
+          <div className={`flex gap-2 transition-opacity ${unlocked ? '' : 'pointer-events-none opacity-30'}`} inert={!unlocked}>
+            {WHEELS.map((id) => (
+              <ColorWheel key={id} label={t(`properties.color.${id}`)} lightLabel={t('properties.color.value')} color={color} disabled={!unlocked}
+                value={grade.wheels?.[id] ?? CENTER}
+                onChange={(wheel) => patch((g) => ({ ...g, wheels: { ...g.wheels, [id]: wheel } }))} />
+            ))}
+          </div>
+          {unlocked === false && (
+            <button type="button" onClick={askForPro}
+              className="absolute inset-0 m-auto flex h-9 w-fit items-center gap-2 rounded-full bg-amber-400 px-4 text-[11px] font-black text-black transition-[filter] hover:brightness-110">
+              <Lock size={13} /> {t('plan.upgradeToPro')}
+            </button>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
 /** Lista do que dá para adicionar, em colunas, com um botão de voltar no começo. */
 const Picker = ({ color, onBack, items, before }: {
   color: string; onBack: () => void; before?: React.ReactNode;
@@ -560,6 +633,7 @@ const Overlay = (props: Props & { target: NonNullable<Props['target']>; clip: an
 
   const options = [
     { id: 'basic' as const, label: t('properties.basic'), Icon: Settings2 },
+    ...(kind === 'audio' ? [] : [{ id: 'color' as const, label: t('properties.color.title'), Icon: Palette }]),
     { id: 'effects' as const, label: t('properties.effects'), Icon: Sparkles },
     ...(kind === 'text' ? [] : [{ id: 'transitions' as const, label: t('properties.transitions'), Icon: ArrowLeftRight }]),
   ];
@@ -575,9 +649,10 @@ const Overlay = (props: Props & { target: NonNullable<Props['target']>; clip: an
       sharp={[holes.target, section ? holes.preview : null].filter(Boolean) as Rect[]}
       options={options} section={section} onSection={openSection} onClose={onClose}
       onBack={adding ? () => setAdding(false) : undefined}
-      panelKey={`${section}-${adding}`} startAtEnd={justAdded}
+      tall={section === 'color'} panelKey={`${section}-${adding}`} startAtEnd={justAdded}
     >
         {section === 'basic' && <BasicCards clip={clip} kind={kind} color={color} props={props} />}
+        {section === 'color' && <ColorSection clip={clip} color={color} props={props} />}
         {section === 'effects' && adding && <EffectPicker clip={clip} kind={kind} color={color} onBack={() => setAdding(false)} addEffect={props.addEffect} />}
         {section === 'effects' && !adding && <AddCard label={t('properties.addEffect')} color={color} onClick={startAdding} wide={!effectCount} />}
         {section === 'effects' && !adding && <EffectCards clip={clip} color={color} setClips={props.setClips} removeEffectFromClip={props.removeEffectFromClip} />}

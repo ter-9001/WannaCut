@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Dilemel ar c’hlon",
+      "clear": "Skarzhañ ar c’hlonoù",
+      "project": "Betek dibenn ar raktres",
+      "projectHint": "Heuliañ a ra ar raktres: an adlavaroù a vez ouzhpennet ha lamet pa cheñch",
+      "exact": "Dibab an amzer resis",
+      "remove": "Lemel ar rodell",
+      "tooMany": "Re verr eo ar c'hlip-mañ: {{max}} adlavar d'ar muiañ",
+      "created": "Adlavaroù: {{n}}",
+      "break": "Terriñ ar gerentiezh",
+      "pickHint": "Klikit war ar reolenn pe implijit < > evit merkañ dibenn ar rodell",
+      "confirm": "Kadarnaat"
+    },
+    "addImported": {
+      "title": "Ouzhpennañ d'an timeline, e lec'h ar penn lenn?",
+      "yes": "Ouzhpennañ d'an timeline",
+      "no": "Mirout el levraoueg hepken"
+    },
     "snap": "Gwarellañ",
     "split": "Troc'hañ (Alt + S)",
     "snapOn": "Gwarellañ: YA",
@@ -229,6 +247,16 @@
     "shadowColor": "Liv ar skeud",
     "volume": "Nerzh ar son",
     "equalizer": "Kevataler",
+    "color": {
+      "title": "Liv",
+      "hue": "Arliv",
+      "saturation": "Peurvec’hiañ",
+      "value": "Sklêrder",
+      "wheels": "Rodoù liv",
+      "shadows": "Skeudoù",
+      "midtones": "Tonioù krenn",
+      "highlights": "Sklêrijennoù"
+    },
     "opacity": "Demerez",
     "speed": "Tizh",
     "reverse": "Eilpennañ",
@@ -449,6 +477,9 @@
     "access": "Mont"
   },
   "effects": {
+    "downloading": "O pellgargañ an efed",
+    "preparing": "O prientiñ an efed",
+    "downloadFailed": "N'eus ket bet gallet pellgargañ an efed",
     "video": {
       "camera_shake": "Kren kamera",
       "chromatic_aberration": "Aberadur kromatek",

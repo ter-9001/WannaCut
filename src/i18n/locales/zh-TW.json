@@ -51,6 +51,24 @@
     "outPoint": "出點：{{time}}秒"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "刪除複製",
+      "clear": "清除複製",
+      "project": "直到專案結束",
+      "projectHint": "跟隨專案：專案變更時自動增減重複片段",
+      "exact": "選擇精確時間",
+      "remove": "移除循環",
+      "tooMany": "此片段太短：最多重複 {{max}} 次",
+      "created": "重複：{{n}}",
+      "break": "解除關聯",
+      "pickHint": "點擊尺規或使用 < > 標記循環的結束位置",
+      "confirm": "確認"
+    },
+    "addImported": {
+      "title": "加入到時間軸的播放頭位置？",
+      "yes": "加入時間軸",
+      "no": "僅保留在素材庫"
+    },
     "snap": "吸附",
     "split": "分割（Alt + S）",
     "snapOn": "吸附：開啟",
@@ -229,6 +247,16 @@
     "shadowColor": "陰影顏色",
     "volume": "音量",
     "equalizer": "等化器",
+    "color": {
+      "title": "顏色",
+      "hue": "色相",
+      "saturation": "飽和度",
+      "value": "亮度",
+      "wheels": "色輪",
+      "shadows": "陰影",
+      "midtones": "中間調",
+      "highlights": "亮部"
+    },
     "opacity": "不透明度",
     "speed": "速度",
     "reverse": "倒放",
@@ -449,6 +477,9 @@
     "access": "存取"
   },
   "effects": {
+    "downloading": "正在下載特效",
+    "preparing": "正在準備特效",
+    "downloadFailed": "無法下載特效",
     "video": {
       "camera_shake": "鏡頭震動",
       "chromatic_aberration": "色差",

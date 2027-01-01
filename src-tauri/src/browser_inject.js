@@ -3,6 +3,7 @@
 // Um clique em uma imagem (ou miniatura do YouTube) abre o menu para colocá-la no projeto.
 (() => {
   const LABELS = __LABELS__;
+  const SEND = __SEND__;
   const MIN_SIZE = 64; // menor que isso é ícone ou botão da página
   let menu = null;
   let passing = false; // o clique repassado à página pela opção "abrir"
@@ -172,7 +173,7 @@
       b.onclick = (e) => { if (!e.isTrusted) return; close(); action(); };
       box.append(b);
     };
-    const send = (at) => window.webkit.messageHandlers.wannacut.postMessage(JSON.stringify({ ...item, at, page: item.source || location.href }));
+    const send = (at) => SEND(JSON.stringify({ ...item, at, page: item.source || location.href }));
     add(LABELS.add, () => send(false), true);
     add(LABELS.addAt, () => send(true), true);
     // O clique que o menu tomou da página: seguir o link, ampliar a imagem...

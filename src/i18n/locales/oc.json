@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Suprimir lo clòn",
+      "clear": "Escafar los clòns",
+      "project": "Fins a la fin del projècte",
+      "projectHint": "Seguís lo projècte : las repeticions s'ajustan e s'escafan quand càmbia",
+      "exact": "Causir lo temps exacte",
+      "remove": "Suprimir la bocla",
+      "tooMany": "Aqueste clip es tròp cort : lo limit es {{max}} repeticions",
+      "created": "Repeticions : {{n}}",
+      "break": "Rompre la parentat",
+      "pickHint": "Clicatz sus la règla o utilizatz < > per marcar ont s'acaba la bocla",
+      "confirm": "Confirmar"
+    },
+    "addImported": {
+      "title": "Ajustar a la timeline, al cap de lectura ?",
+      "yes": "Ajustar a la timeline",
+      "no": "Gardar sonque dins la bibliotèca"
+    },
     "snap": "Imant",
     "split": "Talhar (Alt + S)",
     "snapOn": "Imant: ÒC",
@@ -229,6 +247,16 @@
     "shadowColor": "Color de l'ombra",
     "volume": "Volum",
     "equalizer": "Egalizador",
+    "color": {
+      "title": "Color",
+      "hue": "Tencha",
+      "saturation": "Saturacion",
+      "value": "Luminositat",
+      "wheels": "Ròdas de color",
+      "shadows": "Ombras",
+      "midtones": "Tons mejans",
+      "highlights": "Nauts lums"
+    },
     "opacity": "Opacitat",
     "speed": "Velocitat",
     "reverse": "Inversar",
@@ -449,6 +477,9 @@
     "access": "Accedir"
   },
   "effects": {
+    "downloading": "Telecargament de l'efècte",
+    "preparing": "Preparacion de l'efècte",
+    "downloadFailed": "Impossible de telecargar l'efècte",
     "video": {
       "camera_shake": "Tremolament de camèra",
       "chromatic_aberration": "Aberracion cromatica",

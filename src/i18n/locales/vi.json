@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Xóa bản sao",
+      "clear": "Xóa hết bản sao",
+      "project": "Đến hết dự án",
+      "projectHint": "Theo dự án: các lần lặp được thêm và bớt khi dự án thay đổi",
+      "exact": "Chọn thời điểm chính xác",
+      "remove": "Xóa vòng lặp",
+      "tooMany": "Clip này quá ngắn: giới hạn là {{max}} lần lặp",
+      "created": "Số lần lặp: {{n}}",
+      "break": "Cắt đứt quan hệ",
+      "pickHint": "Nhấp vào thước hoặc dùng < > để đánh dấu nơi vòng lặp kết thúc",
+      "confirm": "Xác nhận"
+    },
+    "addImported": {
+      "title": "Thêm vào dòng thời gian tại đầu phát?",
+      "yes": "Thêm vào dòng thời gian",
+      "no": "Chỉ giữ trong thư viện"
+    },
     "snap": "Bắt dính",
     "split": "Tách (Alt + S)",
     "snapOn": "Bắt dính: BẬT",
@@ -229,6 +247,16 @@
     "shadowColor": "Màu Bóng đổ",
     "volume": "Âm lượng",
     "equalizer": "Bộ chỉnh âm",
+    "color": {
+      "title": "Màu sắc",
+      "hue": "Sắc độ",
+      "saturation": "Độ bão hòa",
+      "value": "Độ sáng",
+      "wheels": "Bánh xe màu",
+      "shadows": "Vùng tối",
+      "midtones": "Tông trung",
+      "highlights": "Vùng sáng"
+    },
     "opacity": "Độ mờ đục",
     "speed": "Tốc độ",
     "reverse": "Đảo ngược",
@@ -449,6 +477,9 @@
     "access": "Truy cập"
   },
   "effects": {
+    "downloading": "Đang tải hiệu ứng",
+    "preparing": "Đang chuẩn bị hiệu ứng",
+    "downloadFailed": "Không tải được hiệu ứng",
     "video": {
       "camera_shake": "Rung Camera",
       "chromatic_aberration": "Sai sắc",

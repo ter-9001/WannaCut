@@ -51,6 +51,24 @@
     "outPoint": "OUT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Șterge clona",
+      "clear": "Curăță clonele",
+      "project": "Până la sfârșitul proiectului",
+      "projectHint": "Urmează proiectul: repetările apar și dispar când acesta se schimbă",
+      "exact": "Alege timpul exact",
+      "remove": "Elimină bucla",
+      "tooMany": "Acest clip este prea scurt: limita este de {{max}} repetări",
+      "created": "Repetări: {{n}}",
+      "break": "Rupe înrudirea",
+      "pickHint": "Fă clic pe riglă sau folosește < > pentru a marca sfârșitul buclei",
+      "confirm": "Confirmă"
+    },
+    "addImported": {
+      "title": "Adaugi în timeline, la capul de redare?",
+      "yes": "Adaugă în timeline",
+      "no": "Păstrează doar în bibliotecă"
+    },
     "snap": "Magnet",
     "split": "Taie (Alt + S)",
     "snapOn": "Magnet: PORNIT",
@@ -229,6 +247,16 @@
     "shadowColor": "Culoarea umbrei",
     "volume": "Volum",
     "equalizer": "Egalizator",
+    "color": {
+      "title": "Culoare",
+      "hue": "Nuanță",
+      "saturation": "Saturație",
+      "value": "Luminozitate",
+      "wheels": "Roți de culoare",
+      "shadows": "Umbre",
+      "midtones": "Tonuri medii",
+      "highlights": "Lumini"
+    },
     "opacity": "Opacitate",
     "speed": "Viteză",
     "reverse": "Inversează",
@@ -449,6 +477,9 @@
     "access": "Accesează"
   },
   "effects": {
+    "downloading": "Se descarcă efectul",
+    "preparing": "Se pregătește efectul",
+    "downloadFailed": "Efectul nu a putut fi descărcat",
     "video": {
       "camera_shake": "Tremurul camerei",
       "chromatic_aberration": "Aberație cromatică",

@@ -19,6 +19,9 @@ use crate::process::{background_ffmpeg, command, stop_with_app};
 const PROXY_SHORT_SIDE: u32 = 540;
 /// Vídeos já pequenos não ganham proxy: a economia não paga a conversão.
 const MIN_SOURCE_SHORT_SIDE: u32 = 720;
+const PROXY_CRF: &str = "25";
+/// O ruído fraco de um efeito é o próprio efeito: com 25, a compressão apagava o VHS.
+const EFFECT_CRF: &str = "12";
 const PROXY_SUFFIX: &str = ".proxy.mp4";
 const TEMP_SUFFIX: &str = ".proxy.tmp";
 /// Pasta com os pedaços já convertidos: se o app fechar no meio, continua deles.
@@ -171,7 +174,7 @@ fn run_ffmpeg(command: &mut Command) -> Result<(), String> {
 }
 
 /// Converte só os pedaços que faltam e devolve a lista para o ffmpeg juntar.
-fn build_parts(source: &Path, parts: &Path) -> Result<PathBuf, String> {
+fn build_parts(source: &Path, parts: &Path, crf: &str) -> Result<PathBuf, String> {
     // Lado menor em 540 (funciona para vertical). GOP curto deixa o seek rápido.
     let scale = format!(
         "scale='if(gt(iw,ih),-2,{s})':'if(gt(iw,ih),{s},-2)'",
@@ -202,7 +205,7 @@ fn build_parts(source: &Path, parts: &Path) -> Result<PathBuf, String> {
         }
         command.arg("-i").arg(source)
             .args(["-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &scale])
-            .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "25", "-g", "12"])
+            .args(["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-g", "12"])
             .args(["-pix_fmt", "yuv420p", "-threads", "2", "-f", "mp4"])
             .arg(&temp);
         run_ffmpeg(&mut command)?;
@@ -216,7 +219,7 @@ fn build_parts(source: &Path, parts: &Path) -> Result<PathBuf, String> {
 }
 
 /// Ok(true) = gerado. Ok(false) = não precisa.
-fn build_proxy(source: &Path, dir: &Path) -> Result<bool, String> {
+fn build_proxy(source: &Path, dir: &Path, crf: &str) -> Result<bool, String> {
     let (width, height) = probe_size(source).ok_or("não foi possível ler o tamanho do vídeo")?;
     if width.min(height) < MIN_SOURCE_SHORT_SIDE {
         return Ok(false);
@@ -233,7 +236,7 @@ fn build_proxy(source: &Path, dir: &Path) -> Result<bool, String> {
 
     let parts = dir.join(format!("{key}{PARTS_SUFFIX}"));
     fs::create_dir_all(&parts).map_err(|e| e.to_string())?;
-    let list = build_parts(source, &parts)?;
+    let list = build_parts(source, &parts, crf)?;
 
     let joined = run_ffmpeg(
         background_ffmpeg()
@@ -264,7 +267,7 @@ fn run_queue(app: AppHandle) {
         let Some((project, file_name)) = job else { return };
 
         let root = Path::new(&project);
-        let result = build_proxy(&root.join("videos").join(&file_name), &root.join("proxies"));
+        let result = build_proxy(&root.join("videos").join(&file_name), &root.join("proxies"), PROXY_CRF);
         match result {
             Ok(true) => {
                 let _ = app.emit("preview-proxy-ready", ProxyReady { project_path: project, file_name });
@@ -326,16 +329,18 @@ pub async fn get_preview_proxy(project_path: String, file_name: String) -> Optio
 }
 
 /// Proxy de um vídeo de efeito (VHS, poeira). São curtos, então é criado na hora do
-/// primeiro uso, em `<configurações>/effects/proxies/`.
+/// primeiro uso, em `<configurações>/effects/previews/`.
 #[tauri::command]
-pub async fn get_effect_proxy(settings_folder: String, video_name: String) -> Option<PreviewProxy> {
+pub async fn get_effect_proxy(app: AppHandle, settings_folder: String, video_name: String) -> Option<PreviewProxy> {
     let effects = Path::new(&settings_folder).join("effects");
-    let (source, dir) = (effects.join(&video_name), effects.join("proxies"));
+    let (source, dir) = (effects.join(&video_name), effects.join("previews"));
     if let Some(proxy) = find_proxy(&source, &dir) {
         return Some(proxy);
     }
-    if let Err(e) = build_proxy(&source, &dir) {
+    crate::effects::notify(&app, &video_name, "preparing", None);
+    if let Err(e) = build_proxy(&source, &dir, EFFECT_CRF) {
         eprintln!("[proxy] {video_name}: {e}");
     }
+    crate::effects::notify(&app, &video_name, "done", None);
     find_proxy(&source, &dir)
 }

@@ -51,6 +51,24 @@
     "outPoint": "出点：{{time}}秒"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "删除克隆",
+      "clear": "清除克隆",
+      "project": "直到项目结束",
+      "projectHint": "跟随项目：项目变化时自动增减重复片段",
+      "exact": "选择精确时间",
+      "remove": "移除循环",
+      "tooMany": "此片段太短：最多重复 {{max}} 次",
+      "created": "重复：{{n}}",
+      "break": "解除关联",
+      "pickHint": "点击标尺或使用 < > 标记循环的结束位置",
+      "confirm": "确认"
+    },
+    "addImported": {
+      "title": "添加到时间线的播放头位置？",
+      "yes": "添加到时间线",
+      "no": "仅保留在素材库"
+    },
     "snap": "吸附",
     "split": "分割（Alt + S）",
     "snapOn": "吸附：开启",
@@ -229,6 +247,16 @@
     "shadowColor": "阴影颜色",
     "volume": "音量",
     "equalizer": "均衡器",
+    "color": {
+      "title": "颜色",
+      "hue": "色相",
+      "saturation": "饱和度",
+      "value": "亮度",
+      "wheels": "色轮",
+      "shadows": "阴影",
+      "midtones": "中间调",
+      "highlights": "高光"
+    },
     "opacity": "不透明度",
     "speed": "速度",
     "reverse": "倒放",
@@ -449,6 +477,9 @@
     "access": "访问"
   },
   "effects": {
+    "downloading": "正在下载特效",
+    "preparing": "正在准备特效",
+    "downloadFailed": "无法下载特效",
     "video": {
       "camera_shake": "镜头抖动",
       "chromatic_aberration": "色差",

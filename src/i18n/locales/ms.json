@@ -51,6 +51,24 @@
     "outPoint": "TAMAT: {{time}}s"
   },
   "timeline": {
+    "loop": {
+      "deleteClone": "Padam klon",
+      "clear": "Kosongkan klon",
+      "project": "Hingga akhir projek",
+      "projectHint": "Mengikut projek: ulangan ditambah dan dibuang apabila ia berubah",
+      "exact": "Pilih masa yang tepat",
+      "remove": "Buang gelung",
+      "tooMany": "Klip ini terlalu pendek: hadnya {{max}} ulangan",
+      "created": "Ulangan: {{n}}",
+      "break": "Putuskan persaudaraan",
+      "pickHint": "Klik pembaris atau guna < > untuk menanda akhir gelung",
+      "confirm": "Sahkan"
+    },
+    "addImported": {
+      "title": "Tambah ke garis masa di kepala main?",
+      "yes": "Tambah ke garis masa",
+      "no": "Simpan dalam pustaka sahaja"
+    },
     "snap": "Lekap",
     "split": "Pisah (Alt + S)",
     "snapOn": "Lekap: HIDUP",
@@ -229,6 +247,16 @@
     "shadowColor": "Warna Bayang",
     "volume": "Kelantangan",
     "equalizer": "Penyama",
+    "color": {
+      "title": "Warna",
+      "hue": "Rona",
+      "saturation": "Ketepuan",
+      "value": "Kecerahan",
+      "wheels": "Roda warna",
+      "shadows": "Bayang",
+      "midtones": "Ton tengah",
+      "highlights": "Serlahan"
+    },
     "opacity": "Kelegapan",
     "speed": "Kelajuan",
     "reverse": "Main Songsang",
@@ -449,6 +477,9 @@
     "access": "Buka"
   },
   "effects": {
+    "downloading": "Memuat turun kesan",
+    "preparing": "Menyediakan kesan",
+    "downloadFailed": "Kesan tidak dapat dimuat turun",
     "video": {
       "camera_shake": "Gegaran Kamera",
       "chromatic_aberration": "Aberasi Kromatik",
