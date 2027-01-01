@@ -1545,7 +1545,7 @@ export const PropertiesAside = ({
 
   // Aqui, e não na seção, para continuar aberto ao trocar de clip ou de aba
   const [eqOpen, setEqOpen] = useState(false);
-  const tip = useQuickMenuTip(quickMenuOpen);
+  const tip = useQuickMenuTip(quickMenuOpen, tipPaused);
 
   // ── Early returns DEPOIS de todos os hooks ──
   if (!_valid || !foundClip) return null;

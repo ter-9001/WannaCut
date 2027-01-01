@@ -11,15 +11,17 @@ const REPEAT_MS = 20 * 60 * 1000;
 const PLAY_MS = 3 * 4000; // três voltas da animação, que dura 4 s
 
 /**
- * Quando a animação deve tocar: ao abrir o projeto e a cada 20 minutos. Se a hora chegar
+ * Quando a animação deve tocar: ao abrir o projeto, a cada 20 minutos e sempre que o vídeo
+ * é pausado (`paused`: o play está rodando e a animação espera). Se a hora chegar
  * sem o painel na tela, ela espera. `used`: a pessoa abriu o menu, então o aviso já ensinou.
  */
-export const useQuickMenuTip = (used: boolean) => {
+export const useQuickMenuTip = (used: boolean, paused: boolean) => {
   const [done, setDone] = useState(() => localStorage.getItem(DONE_KEY) === '1');
   const [due, setDue] = useState(true);
   const dismiss = useCallback(() => { localStorage.setItem(DONE_KEY, '1'); setDone(true); }, []);
   const played = useCallback(() => setDue(false), []);
   useEffect(() => { if (used) dismiss(); }, [used, dismiss]);
+  useEffect(() => { if (!paused) setDue(true); }, [paused]);
   useEffect(() => {
     if (done) return;
     const timer = setInterval(() => setDue(true), REPEAT_MS);
