@@ -85,6 +85,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { PropertiesAside } from '@/components/PropertiesAside';
 import { RadialProperties } from '@/components/RadialProperties';
 import { followClips, MAX_JUNCTION_GAP, splitTransitions } from '@/transitions';
+import { useDragAutoScroll } from './dragAutoScroll';
 import { RadialItems, type ItemsTarget, type NewItem } from '@/components/RadialItems';
 import { BrowserPanel, type BrowserItem } from './components/BrowserPanel';
 import { ItensAside } from './components/ItensAside';
@@ -647,6 +648,7 @@ export default function App() {
   const asidetrack = useRef<HTMLDivElement>(null);
 
   const asidetrackwidth = asidetrack.current?.offsetWidth || 192;
+  useDragAutoScroll(timelineContainerRef, asidetrackwidth + 15);
 
   
   const playheadRef = useRef<HTMLDivElement>(null);
@@ -1384,6 +1386,8 @@ const sourceDuration2 = useRef<number>(0);   // duração real do asset (via inv
 const hasAudio2 = useRef<boolean>(true);      // false quando o asset não tem áudio
 const internalTime2 = useRef<number>(0);      // relógio manual de fallback sem áudio
 const [totalDuration, setTotalDuration] = useState(0);
+// Largura das faixas e da régua: a duração + 60 s, com um mínimo para o zoom pequeno.
+const trackAreaWidth = Math.max(10000, (totalDuration + 60) * pixelsPerSecond);
 
 
 
@@ -7695,16 +7699,18 @@ return (
      
 
      {/* Header da Timeline / Ruler */}
-  <div className="flex bg-zinc-900/50" style = {{width: (totalDuration+60) * pixelsPerSecond }}>
+  <div className="flex bg-zinc-900/50 w-max">
     <div className="w-50 shrink-0 border-r border-white/5" /> 
     
     <div 
-      className="flex-1 relative h-8 border-b border-white/5 cursor-pointer"
+      data-timeline-ruler
+      className="shrink-0 relative h-8 border-b border-white/5 cursor-pointer"
+      style={{ width: trackAreaWidth }}
       onClick={(e) => {
 
         const rect = e.currentTarget.getBoundingClientRect();
         //const scrollLeft = timelineContainerRef.current?.scrollLeft || 0;
-        const newPos = e.clientX   - rect.left  - (pixelsPerSecond/20); //calibration
+        const newPos = Math.max(0, e.clientX - rect.left - (pixelsPerSecond/20)); //calibration
         currentTimeRef.current = newPos/pixelsPerSecond
         seekTo(currentTimeRef.current);
         setPlayheadPos(newPos);
@@ -7850,13 +7856,13 @@ return (
         
         
           }
-          style={{ height: '64px', minWidth: Math.max(10000, (totalDuration + 60) * pixelsPerSecond) }}
+          style={{ height: '64px', minWidth: trackAreaWidth }}
 
 
            onClick ={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             //const scrollLeft = timelineContainerRef.current?.scrollLeft || 0;
-            const newPos = e.clientX   - rect.left  - (pixelsPerSecond/20); //calibration
+            const newPos = Math.max(0, e.clientX - rect.left - (pixelsPerSecond/20)); //calibration
             currentTimeRef.current = newPos/pixelsPerSecond
             seekTo(currentTimeRef.current);
             setPlayheadPos(newPos);
