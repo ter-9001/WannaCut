@@ -86,6 +86,7 @@ fn follow_system_buttons(app: &AppHandle) {
 mod audio_mix;
 mod browser;
 mod export_files;
+mod frame_stream;
 mod gpu;
 mod process;
 mod proxy;
@@ -2478,41 +2479,9 @@ fn main() {
     });
 
     // ---------------------------------------------------------------------------
-    // ENGINE EXPORT: recebe frames PNG e WAV do frontend e monta o vídeo final
+    // ENGINE EXPORT: monta o vídeo final. Os trechos desenhados quadro a quadro
+    // chegam como pixels crus, direto no ffmpeg (ver frame_stream.rs).
     // ---------------------------------------------------------------------------
-
-    /// Salva um frame PNG (base64) na pasta de frames temporários do projeto.
-    /// Chamado a cada frame renderizado pelo motor Three.js no frontend.
-    #[tauri::command]
-    async fn save_export_frame(
-        project_path: String,
-        frame_index: u32,
-        png_base64: String,
-        // Subpasta relativa ao projeto onde salvar (ex.: "export_frames/seg_000002").
-        // Usado pelo export híbrido pra manter os frames de cada segmento
-        // "complexo" separados dos demais. Se omitido, cai no comportamento
-        // antigo ("export_frames" na raiz do projeto).
-        segment_dir: Option<String>,
-    ) -> Result<(), String> {
-        use base64::{engine::general_purpose, Engine as _};
-
-        let sub_dir = segment_dir.unwrap_or_else(|| "export_frames".to_string());
-        let frames_dir = std::path::Path::new(&project_path).join(sub_dir);
-        std::fs::create_dir_all(&frames_dir)
-            .map_err(|e| format!("Erro ao criar pasta de frames: {}", e))?;
-
-        let frame_path = frames_dir.join(format!("{:06}.png", frame_index));
-
-        let b64_data = png_base64.split(',').last().unwrap_or(&png_base64);
-        let bytes = general_purpose::STANDARD
-            .decode(b64_data)
-            .map_err(|e| format!("Erro ao decodificar base64 do frame {}: {}", frame_index, e))?;
-
-        std::fs::write(&frame_path, bytes)
-            .map_err(|e| format!("Erro ao salvar frame {}: {}", frame_index, e))?;
-
-        Ok(())
-    }
 
     /// Salva um frame PNG (base64) diretamente na pasta de assets do projeto (videos/).
     /// Usado pelo menu "Add Frame to Project" no editor.
@@ -2659,8 +2628,8 @@ fn main() {
     }
 
     // ---------------------------------------------------------------------------
-    // EXPORT HÍBRIDO: corta segmentos triviais direto do arquivo fonte, monta
-    // segmentos "complexos" a partir de PNGs, e concatena tudo no final.
+    // EXPORT HÍBRIDO: corta segmentos triviais direto do arquivo fonte, codifica
+    // os "complexos" a partir dos quadros crus (frame_stream.rs), e concatena tudo no final.
     // Ver exportPlanner.ts (frontend) pra saber como cada segmento é decidido.
     // ---------------------------------------------------------------------------
 
@@ -2760,77 +2729,13 @@ fn main() {
         Ok(out_path.to_string_lossy().to_string())
     }
 
-    /// Monta um segmento "complexo" (renderizado frame-a-frame pelo Three.js)
-    /// a partir dos PNGs já salvos em export_frames/seg_{seg_index}/, no mesmo
-    /// codec/resolução/fps usados pelos segmentos cortados diretamente — assim
-    /// o concat final (concat_export_segments) pode usar `-c copy`.
-    #[tauri::command]
-    async fn assemble_frames_segment(
-        project_path: String,
-        seg_index: u32,
-        fps: f64, // pode ser 23.976
-        width: u32,
-        height: u32,
-        export_id: String,
-        encoder: Option<gpu::Encoder>,
-    ) -> Result<String, String> {
-        let started_at = std::time::Instant::now();
-        let proj = std::path::Path::new(&project_path);
-        let frames_dir = proj
-            .join("export_frames")
-            .join(format!("seg_{:06}", seg_index));
-        let segments_dir = proj.join("export_segments");
-        std::fs::create_dir_all(&segments_dir)
-            .map_err(|e| format!("Erro ao criar pasta de segmentos: {}", e))?;
-
-        let out_path = segments_dir.join(format!("seg_{:06}.mp4", seg_index));
-        let frame_pattern = frames_dir.join("%06d.png");
-
-        let encoder = encoder.unwrap_or_default();
-        let mut args: Vec<String> = vec!["-y".into()];
-        args.extend(encoder.input_args());
-        args.extend([
-            "-framerate".into(),
-            fps.to_string(),
-            "-i".into(),
-            frame_pattern.to_string_lossy().to_string(),
-            "-vf".into(),
-            encoder.filters(&format!("scale={width}:{height}")),
-        ]);
-        args.extend(encoder.output_args());
-        args.push(export_files::partial_segment(&out_path).to_string_lossy().to_string());
-
-        let output = process::export_ffmpeg(&export_id, args)
-            .await
-            .map_err(|e| format!("FFmpeg (frames→segmento {}) falhou: {}", seg_index, e))?;
-
-        if !output.status.success() {
-            return Err(format!(
-                "FFmpeg (frames→segmento {}) erro: {}",
-                seg_index,
-                String::from_utf8_lossy(&output.stderr)
-            ));
-        }
-        export_files::finish_segment(&out_path)?;
-
-        // Os PNGs deste segmento já foram consumidos — libera espaço em disco.
-        let _ = std::fs::remove_dir_all(&frames_dir);
-
-        println!(
-            "[assemble_frames_segment] seg {} levou {:?}",
-            seg_index, started_at.elapsed()
-        );
-
-        Ok(out_path.to_string_lossy().to_string())
-    }
-
     /// Último passo do export híbrido: concatena todos os segmentos (cortes
     /// diretos + renders montados) em ordem de timeline e acopla o áudio já
     /// mixado pelo frontend (export_audio_mix.wav), igual ao passo 2 de
     /// assemble_exported_video.
     ///
     /// Como todo segmento é gerado com o MESMO codec/resolução/fps (ver
-    /// cut_clip_segment e assemble_frames_segment acima), o concat pode usar
+    /// cut_clip_segment acima e frame_stream.rs), o concat pode usar
     /// `-c copy` — não recodifica nada, é essencialmente instantâneo.
     #[tauri::command]
     async fn concat_export_segments(
@@ -2958,12 +2863,14 @@ fn main() {
             proxy::prepare_preview_proxies,
             proxy::get_preview_proxy,
             proxy::get_effect_proxy,
-            save_export_frame,
             save_frame_as_asset,
             audio_mix::mix_export_audio,
             assemble_exported_video,
             cut_clip_segment,
-            assemble_frames_segment,
+            frame_stream::start_frames_segment,
+            frame_stream::push_export_frame,
+            frame_stream::finish_frames_segment,
+            frame_stream::abort_frames_segment,
             concat_export_segments,
             list_projects,
             delete_project,

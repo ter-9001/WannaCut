@@ -2,7 +2,7 @@
 //!
 //! Os trechos já codificados ficam guardados quando a exportação falha ou é
 //! interrompida. A próxima os reaproveita se nada que afeta a imagem tiver mudado.
-//! Os frames em PNG ocupam muito espaço e nunca são guardados.
+//! A pasta export_frames é de versões que gravavam cada quadro em PNG: só é apagada.
 
 use std::path::{Path, PathBuf};
 

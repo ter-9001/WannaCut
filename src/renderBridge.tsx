@@ -254,11 +254,12 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   });
   console.log('[Export] codificador:', encoder);
   let encodingFailed = false;
+  const failEncoding = (err: unknown): never => {
+    encodingFailed = true;
+    throw err;
+  };
   const encodeSegment = (command: string, args: Record<string, unknown>) =>
-    invoke(command, { ...args, encoder }).catch((err) => {
-      encodingFailed = true;
-      throw err;
-    });
+    invoke(command, { ...args, encoder }).catch(failEncoding);
 
   const plan = splitComplexSegments(
     snapPlanToFrames(buildExportPlan(clips, timelineTransitions, W, H, duration), fps), fps,
@@ -291,9 +292,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     colorSpace: THREE.SRGBColorSpace,
   });
 
-  const auxCanvas = document.createElement("canvas");
-  auxCanvas.width = W; auxCanvas.height = H;
-  const auxCtx = auxCanvas.getContext("2d")!;
+  // Um buffer só para todos os quadros (8 MB em 1080p).
+  const pixelBuffer = new Uint8Array(W * H * 4);
 
   const topClipsRef  = { current: clips };
   const topAudiosRef = { current: [] as any[] };
@@ -347,6 +347,8 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
   let retryOnCpu = false;
   let interrupted = false;
   let keepSegments = true;
+  // Trecho com o ffmpeg aberto recebendo quadros: se a exportação parar no meio, é encerrado.
+  let openStreamSeg: number | null = null;
 
   try {
     // Trechos prontos de uma exportação que não terminou, se nada mudou desde então.
@@ -399,13 +401,24 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
 
     // ── Fase B1 (0%→90%): segmentos complexos, sequenciais (frame a frame) ─
     // Rodam em paralelo com cutsPromise acima — não competem por recurso
-    // (um é CPU/ffmpeg, o outro é GPU/Three.js + IPC de PNG).
+    // (um é CPU/ffmpeg, o outro é GPU/Three.js + IPC dos quadros).
+    //
+    // Cada quadro vai cru (RGBA, de baixo para cima) pelo IPC binário direto para a
+    // entrada de um ffmpeg aberto para o trecho (ver frame_stream.rs). Antes era PNG
+    // (toDataURL) + base64 + arquivo no disco, ~0,7 s por quadro em 1080p.
     for (let segIdx = 0; segIdx < plan.length; segIdx++) {
       const seg = plan[segIdx];
       if (seg.kind !== 'complex' || isReady(segIdx)) continue;
 
-      const segFrameDir = `export_frames/seg_${String(segIdx).padStart(6, '0')}`;
       const segFrameCount = seg.frameCount;
+      const segStartedAt = performance.now();
+      const frameHeaders = { headers: { 'x-frame-stream': `${exportId}:${segIdx}` } };
+      await encodeSegment("start_frames_segment", {
+        projectPath: currentProjectPath,
+        segIndex: segIdx, fps, width: W, height: H,
+        exportId,
+      });
+      openStreamSeg = segIdx;
 
       for (let f = 0; f < segFrameCount; f++) {
         signal.throwIfAborted();
@@ -432,31 +445,20 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
         // drawFrame() já termina com rendererRef.current.render(...) internamente
         // (ver fim de drawFrame em Render.tsx).
 
-        const pixelBuffer = new Uint8Array(W * H * 4);
         offscreenRenderer.readRenderTargetPixels(renderTarget, 0, 0, W, H, pixelBuffer);
-
-        const flipped = flipVertical(pixelBuffer, W, H);
-        auxCtx.putImageData(new ImageData(new Uint8ClampedArray(flipped), W, H), 0, 0);
-
-        await invoke("save_export_frame", {
-          projectPath: currentProjectPath,
-          frameIndex:  f,
-          pngBase64:   auxCanvas.toDataURL("image/png"),
-          segmentDir:  segFrameDir,
-        });
+        // O fetch do IPC copia os bytes na hora, então o buffer pode ser reaproveitado.
+        await invoke("push_export_frame", pixelBuffer, frameHeaders).catch(failEncoding);
 
         setSegmentRatio(segIdx, (f + 1) / segFrameCount);
       }
 
-      const assembleStartedAt = performance.now();
-      await encodeSegment("assemble_frames_segment", {
-        projectPath: currentProjectPath,
-        segIndex: segIdx, fps, width: W, height: H,
-        exportId,
-      });
+      const finishStartedAt = performance.now();
+      await invoke("finish_frames_segment", { exportId, segIndex: segIdx }).catch(failEncoding);
+      openStreamSeg = null;
       console.log(
-        `[Export] segmento ${segIdx}: ${segFrameCount} frames renderizados, ` +
-        `assemble levou ${((performance.now() - assembleStartedAt) / 1000).toFixed(2)}s`,
+        `[Export] segmento ${segIdx}: ${segFrameCount} frames renderizados em ` +
+        `${((performance.now() - segStartedAt) / 1000).toFixed(2)}s ` +
+        `(fechar o arquivo: ${((performance.now() - finishStartedAt) / 1000).toFixed(2)}s)`,
       );
     }
 
@@ -507,6 +509,9 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
       retryOnCpu = true;
     } else if (!signal.aborted) onError?.(String(err));
   } finally {
+    if (openStreamSeg !== null) {
+      await invoke("abort_frames_segment", { exportId, segIndex: openStreamSeg }).catch(console.error);
+    }
     await cutsPromise.catch(() => {});
     if (interrupted) await discardTemporaryFiles(keepSegments);
 
@@ -524,25 +529,10 @@ export async function exportVideo(opts: ExportOptions): Promise<void> {
     exportGroups.clear();
 
     offscreenRenderer.dispose();
-    auxCanvas.remove();
   }
 
   // Do zero: trechos de codificadores diferentes não podem ser juntados.
   if (retryOnCpu && !signal.aborted) {
     await exportVideo({ ...opts, gpuName: 'none' });
   }
-}
-
-// ---------------------------------------------------------------------------
-// Utilitário: inverte o buffer de pixels verticalmente (WebGL Y-flip)
-// ---------------------------------------------------------------------------
-function flipVertical(buffer: Uint8Array, width: number, height: number): Uint8Array {
-  const rowSize = width * 4;
-  const result  = new Uint8Array(buffer.length);
-  for (let y = 0; y < height; y++) {
-    const srcRow = (height - 1 - y) * rowSize;
-    const dstRow = y * rowSize;
-    result.set(buffer.subarray(srcRow, srcRow + rowSize), dstRow);
-  }
-  return result;
 }
