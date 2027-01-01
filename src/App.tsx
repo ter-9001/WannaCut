@@ -2548,7 +2548,7 @@ useEffect( () => {
 
 const lastDrawTimeRef = useRef<number>(0);
 const FPS_target =  projectConfig.fps ? projectConfig.fps : 24;
-const frameInterval = 1000 / FPS_target; // 100ms
+const frameInterval = 1000 / FPS_target; // ms por quadro do projeto (41,7 ms a 24 fps)
 
 useEffect(() => {
   
@@ -2719,6 +2719,8 @@ useEffect(() => {
       videoClips: topClips.current ?? [],
       audioClips: audioClipsRef.current,
       currentProjectPath: String(currentProjectPath ?? ''),
+      projectConfig,
+      timelineTransitions: timelineTransitionsRef.current,
     }).then(() => {
       if (!cancelled) requestRef.current = requestAnimationFrame(animate);
     });
