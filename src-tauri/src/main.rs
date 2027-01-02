@@ -181,6 +181,7 @@ pub struct Notification {
     pub type_: Option<String>,
     pub description: String,
     pub image: Option<String>,
+    pub video: Option<String>,
     pub link: Option<String>,
     pub link_text: Option<String>,
     pub for_version: Option<VersionRange>,

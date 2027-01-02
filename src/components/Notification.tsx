@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
-import { X, ExternalLink, BellOff, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ExternalLink, BellOff, Zap, ChevronLeft, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-shell';
@@ -93,12 +93,111 @@ async function translateNotification(n: any, targetLang: string) {
   return { ...n, title, description, link_text };
 }
 
+// ─── MEDIA: vídeo ou imagem, em 16:9 ou 1:1 ─────────────────────────────────
+// O formato é medido no próprio arquivo: o mais próximo dos dois é usado, e
+// nessas duas proporções nada é cortado. Com `video` e `image` juntos, a imagem
+// aparece enquanto o vídeo carrega e fica no lugar dele se ele não abrir.
+type MediaShape = 'wide' | 'square' | 'none';
+
+const shapeOf = (width: number, height: number): MediaShape =>
+  width / height < 4 / 3 ? 'square' : 'wide'; // 4/3 = meio do caminho entre 1:1 e 16:9
+
+const NotificationMedia = ({ n, shape, onShape, className = '', imageClassName = '', overlayClassName }: {
+  n: any;
+  shape: MediaShape;
+  onShape: (shape: MediaShape) => void;
+  className?: string;
+  imageClassName?: string;
+  overlayClassName: string;
+}) => {
+  const { t } = useTranslation();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const showVideo = !!n.video && !videoFailed;
+
+  // Toca só enquanto está visível na tela (a lista pode ter vários vídeos).
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!showVideo || !video) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) video.play().catch(() => {});
+      else video.pause();
+    }, { threshold: 0.25 });
+    observer.observe(video);
+    return () => {
+      observer.disconnect();
+      video.pause();
+    };
+  }, [showVideo]);
+
+  if (shape === 'none' || (!showVideo && !n.image)) return null;
+
+  return (
+    <div className={`relative overflow-hidden ${shape === 'square' ? 'aspect-square' : 'aspect-video'} ${className}`}>
+      {showVideo ? (
+        <>
+          <video
+            ref={videoRef}
+            src={n.video}
+            poster={n.image || undefined}
+            muted={muted}
+            playsInline
+            preload="metadata"
+            className="w-full h-full object-cover"
+            onLoadedMetadata={(e) => {
+              const { videoWidth, videoHeight } = e.currentTarget;
+              if (videoWidth && videoHeight) onShape(shapeOf(videoWidth, videoHeight));
+            }}
+            onEnded={(e) => {
+              // Repete recarregando: com `loop`, o WebKitGTK congela depois da primeira volta.
+              e.currentTarget.load();
+              e.currentTarget.play().catch(() => {});
+            }}
+            onError={() => {
+              console.error('WannaCut Notification: video failed to load:', n.video);
+              setVideoFailed(true);
+              if (!n.image) onShape('none');
+            }}
+          />
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              const video = videoRef.current;
+              if (!video) return;
+              video.muted = !muted; // aqui, no clique: o navegador só libera o som assim
+              setMuted(!muted);
+              video.play().catch(() => {});
+            }}
+            title={muted ? t('timeline.unmute') : t('timeline.mute')}
+            className="absolute bottom-3 right-3 p-1.5 rounded-lg bg-black/60 hover:bg-black/80 text-zinc-300 hover:text-white transition-colors"
+          >
+            {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+          </button>
+        </>
+      ) : (
+        <>
+          <img
+            src={n.image}
+            alt=""
+            className={`w-full h-full object-cover ${imageClassName}`}
+            onLoad={(e) => onShape(shapeOf(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
+            onError={() => onShape('none')}
+          />
+          <div className={`absolute inset-0 pointer-events-none ${overlayClassName}`} />
+        </>
+      )}
+    </div>
+  );
+};
+
 const NotificationSpotlight = ({ notifications, onClose }: { notifications: any[]; onClose: () => void }) => {
   const { t } = useTranslation();
   const [index, setIndex] = useState(0);
   const n = notifications[index];
   const total = notifications.length;
-
+  const [shapes, setShapes] = useState<Record<string, MediaShape>>({});
+  const shape: MediaShape = n.image || n.video ? shapes[n.id] ?? 'wide' : 'none';
 
   return (
     <>
@@ -121,7 +220,9 @@ const NotificationSpotlight = ({ notifications, onClose }: { notifications: any[
         className="fixed inset-0 z-[10001] flex items-center justify-center pointer-events-none"
       >
         <div
-          className="pointer-events-auto relative w-[520px] max-w-[90vw] bg-zinc-950 border border-white/10 rounded-3xl shadow-[0_40px_80px_rgba(0,0,0,0.7)] overflow-hidden"
+          className={`pointer-events-auto relative max-w-[90vw] max-h-[92vh] bg-zinc-950 border border-white/10 rounded-3xl shadow-[0_40px_80px_rgba(0,0,0,0.7)] overflow-x-hidden overflow-y-auto custom-scrollbar ${
+            shape === 'square' ? 'w-[clamp(320px,52vh,520px)]' : 'w-[520px]'
+          }`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Glow accent */}
@@ -130,33 +231,30 @@ const NotificationSpotlight = ({ notifications, onClose }: { notifications: any[
           {/* Close */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-white/10 text-zinc-500 hover:text-white transition-colors z-10"
+            className={`absolute top-4 right-4 p-1.5 rounded-lg hover:bg-white/10 text-zinc-500 hover:text-white transition-colors z-10 ${shape === 'none' ? '' : 'bg-black/60'}`}
           >
             <X size={16} />
           </button>
 
           {/* Badge */}
-          <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-cyan-500/10 border border-cyan-500/20 rounded-full px-2.5 py-1">
+          <div className={`absolute top-4 left-4 z-10 flex items-center gap-1.5 border border-cyan-500/20 rounded-full px-2.5 py-1 ${shape === 'none' ? 'bg-cyan-500/10' : 'bg-black/60'}`}>
             <Zap size={10} className="text-cyan-400" />
             <span className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-400">
               {n.type_ === 'update' ? t('notifications.update') : t('notifications.urgent')}
             </span>
           </div>
 
-          {/* Image */}
-          {n.image && (
-            <div className="relative h-52 overflow-hidden">
-              <img
-                src={n.image}
-                alt=""
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent" />
-            </div>
-          )}
+          {/* Image or video */}
+          <NotificationMedia
+            key={n.id}
+            n={n}
+            shape={shape}
+            onShape={(next) => setShapes((all) => ({ ...all, [n.id]: next }))}
+            overlayClassName="bg-gradient-to-t from-zinc-950 via-transparent to-transparent"
+          />
 
           {/* Body */}
-          <div className={`px-8 pb-8 ${n.image ? 'pt-4' : 'pt-14'}`}>
+          <div className={`px-8 pb-8 ${shape === 'none' ? 'pt-14' : 'pt-4'}`}>
             <h2 className="text-2xl font-black text-white mb-3 leading-tight">
               {n.title}
             </h2>
@@ -226,6 +324,7 @@ const NotificationSpotlight = ({ notifications, onClose }: { notifications: any[
 const Notifications = forwardRef<NotificationsRef, NotificationsProps>(({ onNewNotifications }, ref) => {
   const { t } = useTranslation();
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [shapes, setShapes] = useState<Record<string, MediaShape>>({});
   const [isOpen, setIsOpen] = useState(false);
   const [spotlightNotifs, setSpotlightNotifs] = useState<any[]>([]);
   const [showSpotlight, setShowSpotlight] = useState(false);
@@ -418,16 +517,14 @@ const Notifications = forwardRef<NotificationsRef, NotificationsProps>(({ onNewN
                         </div>
                         )}
 
-                        {n.image && (
-                        <div className="relative overflow-hidden rounded-lg mb-3 h-32">
-                            <img 
-                                src={n.image} 
-                                alt="" 
-                                className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-700 scale-105 group-hover:scale-100" 
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 to-transparent" />
-                        </div>
-                        )}
+                        <NotificationMedia
+                            n={n}
+                            shape={shapes[n.id] ?? 'wide'}
+                            onShape={(next) => setShapes((all) => ({ ...all, [n.id]: next }))}
+                            className="rounded-lg mb-3"
+                            imageClassName="grayscale group-hover:grayscale-0 transition-all duration-700"
+                            overlayClassName="bg-gradient-to-t from-zinc-950/80 to-transparent"
+                        />
                         
                         <h3 className="text-cyan-400 font-bold text-sm mb-1 group-hover:text-cyan-300 transition-colors pr-4">
                             {n.title}
